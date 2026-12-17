@@ -23,43 +23,59 @@ class _SelectChildPageState extends State<SelectChildPage> {
   }
 
   Future<void> _fetchChildren() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final parentUid = FirebaseAuth.instance.currentUser!.uid;
+      final parentUid = FirebaseAuth.instance.currentUser?.uid;
+      if (parentUid == null || parentUid.isEmpty) {
+        throw StateError('No signed-in parent account was found.');
+      }
 
       // Fetch students from your actual Firestore structure
-      final studentsSnapshot = await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(AppConfig.schoolId)
-          .collection('students')
-          .where('parentUid', isEqualTo: parentUid)
-          .get();
+      final studentsSnapshot =
+          await FirebaseFirestore.instance
+              .collection('schools')
+              .doc(AppConfig.schoolId)
+              .collection('students')
+              .where('parentUid', isEqualTo: parentUid)
+              .get();
 
-      _children = studentsSnapshot.docs.map((doc) {
-        final data = doc.data();
-        return {
-          'id': doc.id,
-          'name': data['name'] ?? 'Student',
-          'class': data['class'] ?? '',
-          'section': data['section'] ?? '',
-          'rollNo': data['rollNo'] ?? '',
-          'admissionNo': data['admissionNo'] ?? '',
-          'photoUrl': data['photoUrl'] ?? '',
-        };
-      }).toList();
+      _children =
+          studentsSnapshot.docs.map((doc) {
+            final data = doc.data();
+            return {
+              'id': doc.id,
+              'name': data['name'] ?? 'Student',
+              'class': data['class'] ?? '',
+              'section': data['section'] ?? '',
+              'rollNo': data['rollNo'] ?? '',
+              'admissionNo': data['admissionNo'] ?? '',
+              // ParentDashboard saves uploaded student photos as profileImageUrl.
+              // Also support the older field names used by existing student records.
+              'photoUrl':
+                  (data['profileImageUrl'] ??
+                          data['imageUrl'] ??
+                          data['photoUrl'] ??
+                          data['studentPhotoUrl'] ??
+                          '')
+                      .toString()
+                      .trim(),
+            };
+          }).toList();
 
       if (_children.isEmpty) {
-        _errorMessage = "No children linked to your account. Please contact school admin.";
+        _errorMessage =
+            "No children linked to your account. Please contact school admin.";
       }
     } catch (e) {
       debugPrint('Error fetching children: $e');
       _errorMessage = "Error loading children. Please try again.";
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -68,10 +84,11 @@ class _SelectChildPageState extends State<SelectChildPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => ParentDashboard(
-          selectedChildId: child['id'],
-          selectedChildName: child['name'],
-        ),
+        builder:
+            (context) => ParentDashboard(
+              selectedChildId: child['id'],
+              selectedChildName: child['name'],
+            ),
       ),
     );
   }
@@ -81,11 +98,19 @@ class _SelectChildPageState extends State<SelectChildPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        leading: IconButton(onPressed: (){
-          Navigator.push(context, MaterialPageRoute(builder: (context) {
-            return ParentDashboard();
-          },));
-        }, icon: Icon(Icons.arrow_back,color: Colors.white,)),
+        leading: IconButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) {
+                  return ParentDashboard();
+                },
+              ),
+            );
+          },
+          icon: Icon(Icons.arrow_back, color: Colors.white),
+        ),
         title: const Text(
           "Select Your Child",
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -102,13 +127,14 @@ class _SelectChildPageState extends State<SelectChildPage> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-          ? _buildErrorWidget()
-          : _children.isEmpty
-          ? _buildEmptyWidget()
-          : _buildChildrenList(),
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _errorMessage != null
+              ? _buildErrorWidget()
+              : _children.isEmpty
+              ? _buildEmptyWidget()
+              : _buildChildrenList(),
     );
   }
 
@@ -134,7 +160,10 @@ class _SelectChildPageState extends State<SelectChildPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -157,7 +186,11 @@ class _SelectChildPageState extends State<SelectChildPage> {
             const SizedBox(height: 16),
             Text(
               "No Children Linked",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade600,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -173,7 +206,10 @@ class _SelectChildPageState extends State<SelectChildPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -228,9 +264,7 @@ class _SelectChildPageState extends State<SelectChildPage> {
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
         onTap: () => _selectChild(child),
         borderRadius: BorderRadius.circular(20),
@@ -253,19 +287,28 @@ class _SelectChildPageState extends State<SelectChildPage> {
                 child: CircleAvatar(
                   radius: 35,
                   backgroundColor: Colors.orange.shade100,
-                  backgroundImage: child['photoUrl'].toString().isNotEmpty
-                      ? NetworkImage(child['photoUrl'])
-                      : null,
-                  child: child['photoUrl'].toString().isEmpty
-                      ? Text(
-                    (child['name'] as String)[0].toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.orange,
-                    ),
-                  )
-                      : null,
+                  backgroundImage:
+                      child['photoUrl'].toString().isNotEmpty
+                          ? NetworkImage(child['photoUrl'].toString())
+                          : null,
+                  onBackgroundImageError:
+                      child['photoUrl'].toString().isNotEmpty
+                          ? (_, __) {}
+                          : null,
+                  child:
+                      child['photoUrl'].toString().isEmpty
+                          ? Text(
+                            (child['name']?.toString().trim().isNotEmpty == true
+                                    ? child['name'].toString().trim()[0]
+                                    : 'S')
+                                .toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.orange,
+                            ),
+                          )
+                          : null,
                 ),
               ),
               const SizedBox(width: 16),
@@ -286,26 +329,38 @@ class _SelectChildPageState extends State<SelectChildPage> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.blue.shade100,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             "Class ${child['class']}",
-                            style: TextStyle(fontSize: 11, color: Colors.blue.shade700),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.blue.shade700,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.green.shade100,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             "Section ${child['section']}",
-                            style: TextStyle(fontSize: 11, color: Colors.green.shade700),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.green.shade700,
+                            ),
                           ),
                         ),
                       ],
@@ -318,7 +373,10 @@ class _SelectChildPageState extends State<SelectChildPage> {
                     if (child['admissionNo'].toString().isNotEmpty)
                       Text(
                         "Admission No: ${child['admissionNo']}",
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
                       ),
                   ],
                 ),

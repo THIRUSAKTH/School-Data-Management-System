@@ -18,10 +18,11 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
   String selectedTeacherName = "";
   String selectedClass = "";
   String selectedSection = "";
+  bool _sectionNotApplicable = false;
   String selectedSubject = "";
   bool _isLoading = false;
   final TextEditingController _customSubjectController =
-      TextEditingController();
+  TextEditingController();
 
   Map<int, Map<String, String>> _periodTimings = {
     1: {'start': '09:00 AM', 'end': '10:00 AM'},
@@ -96,12 +97,12 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
   Future<void> _loadCustomSubjects() async {
     try {
       final doc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('settings')
-              .doc('subjects')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('settings')
+          .doc('subjects')
+          .get();
 
       if (doc.exists && doc.data()?['customSubjects'] != null) {
         if (mounted) {
@@ -118,12 +119,12 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
   Future<void> _loadPeriodTimings() async {
     try {
       final doc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('settings')
-              .doc('period_timings')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('settings')
+          .doc('period_timings')
+          .get();
 
       if (doc.exists && doc.data()?['timings'] != null) {
         final data = doc.data()!['timings'] as Map<String, dynamic>;
@@ -160,9 +161,9 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
         .collection('settings')
         .doc('period_timings')
         .set({
-          'timings': timingsMap,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+      'timings': timingsMap,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   void _showPeriodTimingDialog() {
@@ -174,93 +175,93 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
       context: context,
       builder:
           (context) => StatefulBuilder(
-            builder: (context, setDialogState) {
-              return AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Text("Period $selectedPeriod Timings"),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Set custom start and end time for this period",
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                title: Text("Period $selectedPeriod Timings"),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      "Set custom start and end time for this period",
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 16),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.play_arrow,
-                        color: Colors.green,
-                      ),
-                      title: const Text("Start Time"),
-                      subtitle: Text(_formatTimeOfDay(tempStart)),
-                      trailing: const Icon(Icons.access_time),
-                      onTap: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: tempStart,
-                        );
-                        if (picked != null) {
-                          setDialogState(() {
-                            tempStart = picked;
-                          });
-                        }
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.stop, color: Colors.red),
-                      title: const Text("End Time"),
-                      subtitle: Text(_formatTimeOfDay(tempEnd)),
-                      trailing: const Icon(Icons.access_time),
-                      onTap: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: tempEnd,
-                        );
-                        if (picked != null) {
-                          setDialogState(() {
-                            tempEnd = picked;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("Cancel"),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(
+                    Icons.play_arrow,
+                    color: Colors.green,
                   ),
-                  ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _periodTimings[selectedPeriod] = {
-                          'start': _formatTimeOfDay(tempStart),
-                          'end': _formatTimeOfDay(tempEnd),
-                        };
+                  title: const Text("Start Time"),
+                  subtitle: Text(_formatTimeOfDay(tempStart)),
+                  trailing: const Icon(Icons.access_time),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: tempStart,
+                    );
+                    if (picked != null) {
+                      setDialogState(() {
+                        tempStart = picked;
                       });
-                      _savePeriodTimings();
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            "Period $selectedPeriod timing updated!",
-                          ),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.cyan,
-                      foregroundColor: Colors.white,
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.stop, color: Colors.red),
+                  title: const Text("End Time"),
+                  subtitle: Text(_formatTimeOfDay(tempEnd)),
+                  trailing: const Icon(Icons.access_time),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: tempEnd,
+                    );
+                    if (picked != null) {
+                      setDialogState(() {
+                        tempEnd = picked;
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("Cancel"),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _periodTimings[selectedPeriod] = {
+                      'start': _formatTimeOfDay(tempStart),
+                      'end': _formatTimeOfDay(tempEnd),
+                    };
+                  });
+                  _savePeriodTimings();
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        "Period $selectedPeriod timing updated!",
+                      ),
+                      backgroundColor: Colors.green,
                     ),
-                    child: const Text("Save"),
-                  ),
-                ],
-              );
-            },
-          ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.cyan,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text("Save"),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -312,9 +313,9 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
           .collection('settings')
           .doc('subjects')
           .set({
-            'customSubjects': _customSubjects,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+        'customSubjects': _customSubjects,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Custom subject added successfully!"),
@@ -338,39 +339,39 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text("Add Custom Subject"),
-            content: TextField(
-              controller: _customSubjectController,
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: "e.g., Economics, Psychology, etc.",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.book),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Cancel"),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  if (_customSubjectController.text.isNotEmpty) {
-                    _saveCustomSubject(_customSubjectController.text);
-                    Navigator.pop(context);
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.cyan,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("Add"),
-              ),
-            ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Add Custom Subject"),
+        content: TextField(
+          controller: _customSubjectController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: "e.g., Economics, Psychology, etc.",
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.book),
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (_customSubjectController.text.isNotEmpty) {
+                _saveCustomSubject(_customSubjectController.text);
+                Navigator.pop(context);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.cyan,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text("Add"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -393,18 +394,18 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
         ],
       ),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _buildFormCard(),
-                    const SizedBox(height: 20),
-                    _buildExistingEntriesCard(),
-                  ],
-                ),
-              ),
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _buildFormCard(),
+            const SizedBox(height: 20),
+            _buildExistingEntriesCard(),
+          ],
+        ),
+      ),
     );
   }
 
@@ -439,11 +440,11 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
                 fillColor: Colors.white,
               ),
               items:
-                  days
-                      .map(
-                        (day) => DropdownMenuItem(value: day, child: Text(day)),
-                      )
-                      .toList(),
+              days
+                  .map(
+                    (day) => DropdownMenuItem(value: day, child: Text(day)),
+              )
+                  .toList(),
               onChanged: (v) => setState(() => selectedDay = v!),
             ),
             const SizedBox(height: 16),
@@ -460,14 +461,14 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
                 fillColor: Colors.white,
               ),
               items:
-                  periods
-                      .map(
-                        (period) => DropdownMenuItem(
-                          value: period,
-                          child: Text("Period $period"),
-                        ),
-                      )
-                      .toList(),
+              periods
+                  .map(
+                    (period) => DropdownMenuItem(
+                  value: period,
+                  child: Text("Period $period"),
+                ),
+              )
+                  .toList(),
               onChanged: (v) => setState(() => selectedPeriod = v!),
             ),
             const SizedBox(height: 8),
@@ -535,14 +536,14 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
                 ),
               ),
               items:
-                  allSubjects
-                      .map(
-                        (subject) => DropdownMenuItem(
-                          value: subject,
-                          child: Text(subject),
-                        ),
-                      )
-                      .toList(),
+              allSubjects
+                  .map(
+                    (subject) => DropdownMenuItem(
+                  value: subject,
+                  child: Text(subject),
+                ),
+              )
+                  .toList(),
               onChanged: (value) => setState(() => selectedSubject = value!),
             ),
             const SizedBox(height: 16),
@@ -559,48 +560,82 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
                 fillColor: Colors.white,
               ),
               items:
-                  classes
-                      .map(
-                        (c) =>
-                            DropdownMenuItem(value: c, child: Text("Class $c")),
-                      )
-                      .toList(),
+              classes
+                  .map(
+                    (c) =>
+                    DropdownMenuItem(value: c, child: Text("Class $c")),
+              )
+                  .toList(),
               onChanged: (value) => setState(() => selectedClass = value!),
             ),
             const SizedBox(height: 16),
 
-            // Section Selector
+            // Section Not Applicable (NA) toggle
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text(
+                "Section Not Applicable (NA)",
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                "Enable this when the selected class does not use sections.",
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              value: _sectionNotApplicable,
+              activeColor: Colors.cyan,
+              onChanged: (checked) {
+                setState(() {
+                  _sectionNotApplicable = checked ?? false;
+                  selectedSection = _sectionNotApplicable ? "NA" : "";
+                });
+              },
+            ),
+
+            // Section Selector - disabled while NA is enabled
             DropdownButtonFormField<String>(
               value: selectedSection.isEmpty ? null : selectedSection,
               isExpanded: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: "Select Section",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.group, color: Colors.cyan),
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.group, color: Colors.cyan),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor:
+                _sectionNotApplicable ? Colors.grey.shade200 : Colors.white,
+                hintText: _sectionNotApplicable ? "Section: NA" : null,
               ),
-              items:
-                  sections
-                      .map(
-                        (s) => DropdownMenuItem(
-                          value: s,
-                          child: Text("Section $s"),
-                        ),
-                      )
-                      .toList(),
-              onChanged: (value) => setState(() => selectedSection = value!),
+              items: _sectionNotApplicable
+                  ? const [
+                DropdownMenuItem<String>(
+                  value: "NA",
+                  child: Text("Not Applicable (NA)"),
+                ),
+              ]
+                  : sections
+                  .map(
+                    (s) => DropdownMenuItem<String>(
+                  value: s,
+                  child: Text("Section $s"),
+                ),
+              )
+                  .toList(),
+              onChanged: _sectionNotApplicable
+                  ? null
+                  : (value) {
+                setState(() => selectedSection = value ?? "");
+              },
             ),
             const SizedBox(height: 16),
 
             // Teacher Selector
             StreamBuilder<QuerySnapshot>(
               stream:
-                  FirebaseFirestore.instance
-                      .collection('schools')
-                      .doc(widget.schoolId)
-                      .collection('teachers')
-                      .snapshots(),
+              FirebaseFirestore.instance
+                  .collection('schools')
+                  .doc(widget.schoolId)
+                  .collection('teachers')
+                  .snapshots(),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
                   return DropdownButtonFormField<String>(
@@ -624,13 +659,13 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
                     fillColor: Colors.white,
                   ),
                   items:
-                      teachers.map((doc) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        return DropdownMenuItem(
-                          value: doc.id,
-                          child: Text(data['name'] ?? 'Unknown Teacher'),
-                        );
-                      }).toList(),
+                  teachers.map((doc) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    return DropdownMenuItem(
+                      value: doc.id,
+                      child: Text(data['name'] ?? 'Unknown Teacher'),
+                    );
+                  }).toList(),
                   onChanged: (value) {
                     final doc = teachers.firstWhere((e) => e.id == value);
                     final data = doc.data() as Map<String, dynamic>;
@@ -696,13 +731,13 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
             const SizedBox(height: 16),
             StreamBuilder<QuerySnapshot>(
               stream:
-                  FirebaseFirestore.instance
-                      .collection('schools')
-                      .doc(widget.schoolId)
-                      .collection('timetable')
-                      .where('class', isEqualTo: selectedClass)
-                      .where('section', isEqualTo: selectedSection)
-                      .snapshots(),
+              FirebaseFirestore.instance
+                  .collection('schools')
+                  .doc(widget.schoolId)
+                  .collection('timetable')
+                  .where('class', isEqualTo: selectedClass)
+                  .where('section', isEqualTo: selectedSection)
+                  .snapshots(),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -768,15 +803,15 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
       final timings = _periodTimings[selectedPeriod]!;
 
       final existingQuery =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('timetable')
-              .where('day', isEqualTo: selectedDay)
-              .where('period', isEqualTo: selectedPeriod)
-              .where('class', isEqualTo: selectedClass)
-              .where('section', isEqualTo: selectedSection)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('timetable')
+          .where('day', isEqualTo: selectedDay)
+          .where('period', isEqualTo: selectedPeriod)
+          .where('class', isEqualTo: selectedClass)
+          .where('section', isEqualTo: selectedSection)
+          .get();
 
       if (existingQuery.docs.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -787,7 +822,7 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
             backgroundColor: Colors.red,
           ),
         );
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
         return;
       }
 
@@ -796,18 +831,18 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
           .doc(widget.schoolId)
           .collection('timetable')
           .add({
-            "day": selectedDay,
-            "period": selectedPeriod,
-            "startTime": timings['start'],
-            "endTime": timings['end'],
-            "class": selectedClass,
-            "section": selectedSection,
-            "subject": selectedSubject,
-            "isCustomSubject": _customSubjects.contains(selectedSubject),
-            "teacherId": selectedTeacherId,
-            "teacherName": selectedTeacherName,
-            "createdAt": FieldValue.serverTimestamp(),
-          });
+        "day": selectedDay,
+        "period": selectedPeriod,
+        "startTime": timings['start'],
+        "endTime": timings['end'],
+        "class": selectedClass,
+        "section": selectedSection,
+        "subject": selectedSubject,
+        "isCustomSubject": _customSubjects.contains(selectedSubject),
+        "teacherId": selectedTeacherId,
+        "teacherName": selectedTeacherName,
+        "createdAt": FieldValue.serverTimestamp(),
+      });
 
       final teacherDocRef = FirebaseFirestore.instance
           .collection('schools')
@@ -824,19 +859,19 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
       await teacherDocRef
           .collection('entries')
           .doc(
-            "${selectedDay}_${selectedPeriod}_${selectedClass}_${selectedSection}",
-          )
+        "${selectedDay}_${selectedPeriod}_${selectedClass}_${selectedSection}",
+      )
           .set({
-            "day": selectedDay,
-            "period": selectedPeriod,
-            "startTime": timings['start'],
-            "endTime": timings['end'],
-            "class": selectedClass,
-            "section": selectedSection,
-            "subject": selectedSubject,
-            "isCustomSubject": _customSubjects.contains(selectedSubject),
-            "createdAt": FieldValue.serverTimestamp(),
-          });
+        "day": selectedDay,
+        "period": selectedPeriod,
+        "startTime": timings['start'],
+        "endTime": timings['end'],
+        "class": selectedClass,
+        "section": selectedSection,
+        "subject": selectedSubject,
+        "isCustomSubject": _customSubjects.contains(selectedSubject),
+        "createdAt": FieldValue.serverTimestamp(),
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -854,7 +889,7 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
         SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

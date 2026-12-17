@@ -4,48 +4,57 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:schoolprojectjan/app_config.dart';
 
 class TeacherViewTimetable extends StatefulWidget {
-  const TeacherViewTimetable({super.key});
+  final VoidCallback onBackToDashboard;
+
+  const TeacherViewTimetable({super.key, required this.onBackToDashboard});
 
   @override
   State<TeacherViewTimetable> createState() => _TeacherViewTimetableState();
 }
 
 class _TeacherViewTimetableState extends State<TeacherViewTimetable> {
-  String _selectedDay = _getCurrentDay();
-  String? _teacherId;
-  String? _teacherName;
-  Map<String, List<Map<String, dynamic>>> _timetable = {};
-  bool _isLoading = true;
-  Map<int, Map<String, String>> _periodTimings = {};
+  static const Color _orange = Color(0xFFEF7D22);
+  static const Color _background = Color(0xFFF4F6FA);
 
-  final List<String> _days = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
+  static const List<String> _days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
   ];
 
-  static String _getCurrentDay() {
-    final now = DateTime.now();
+  String _selectedDay = _currentDay();
+  String? _teacherId;
+  String? _teacherName;
+  String? _errorMessage;
+  bool _isLoading = true;
+
+  Map<String, List<Map<String, dynamic>>> _timetable = {};
+  Map<int, Map<String, String>> _periodTimings = {};
+
+  static String _currentDay() {
     const days = [
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday",
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
-    return days[now.weekday - 1];
+    return days[DateTime.now().weekday - 1];
   }
 
   @override
   void initState() {
     super.initState();
-    _loadTeacherData();
-    _loadPeriodTimings();
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    await Future.wait([_loadPeriodTimings(), _loadTeacherData()]);
   }
 
   Future<void> _loadPeriodTimings() async {
@@ -58,175 +67,332 @@ class _TeacherViewTimetableState extends State<TeacherViewTimetable> {
               .doc('timetable_settings')
               .get();
 
-      if (doc.exists && doc.data()?['periodTimings'] != null) {
-        final data = doc.data()!['periodTimings'] as Map<String, dynamic>;
-        for (var entry in data.entries) {
-          final period = int.parse(entry.key);
-          final timings = entry.value as Map<String, dynamic>;
-          _periodTimings[period] = {
-            'start': timings['start'] ?? 'N/A',
-            'end': timings['end'] ?? 'N/A',
-          };
-        }
-        setState(() {});
+      if (!mounted || !doc.exists) return;
+      final raw = doc.data()?['periodTimings'];
+      if (raw is! Map) return;
+
+      final result = <int, Map<String, String>>{};
+      for (final entry in raw.entries) {
+        final period = int.tryParse(entry.key.toString());
+        final value = entry.value;
+        if (period == null || value is! Map) continue;
+        result[period] = {
+          'start': value['start']?.toString() ?? 'N/A',
+          'end': value['end']?.toString() ?? 'N/A',
+        };
       }
+      if (mounted) setState(() => _periodTimings = result);
     } catch (e) {
-      debugPrint('Error loading period timings: $e');
+      debugPrint('Period timings load error: $e');
     }
   }
 
   Future<void> _loadTeacherData() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final teacherQuery =
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'Please sign in to view your timetable.';
+          });
+        }
+        return;
+      }
+
+      final result =
           await FirebaseFirestore.instance
               .collection('schools')
               .doc(AppConfig.schoolId)
               .collection('teachers')
               .where('uid', isEqualTo: user.uid)
+              .limit(1)
               .get();
 
-      if (teacherQuery.docs.isNotEmpty) {
+      if (!mounted) return;
+      if (result.docs.isEmpty) {
         setState(() {
-          _teacherId = teacherQuery.docs.first.id;
-          _teacherName = teacherQuery.docs.first.data()['name'];
+          _isLoading = false;
+          _errorMessage = 'Teacher profile not found. Please contact admin.';
         });
-        _loadTimetable();
+        return;
+      }
+
+      setState(() {
+        _teacherId = result.docs.first.id;
+        _teacherName =
+            result.docs.first.data()['name']?.toString() ?? 'Teacher';
+      });
+      await _loadTimetable();
+    } catch (e) {
+      debugPrint('Teacher data load error: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Unable to load teacher information.';
+        });
       }
     }
   }
 
   Future<void> _loadTimetable() async {
-    if (_teacherId == null) return;
-    setState(() => _isLoading = true);
+    final teacherId = _teacherId;
+    if (teacherId == null) return;
+
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
-      // Query from teacher_timetable collection
-      final entriesSnapshot =
+      final snapshot =
           await FirebaseFirestore.instance
               .collection('schools')
               .doc(AppConfig.schoolId)
               .collection('teacher_timetable')
-              .doc(_teacherId)
+              .doc(teacherId)
               .collection('entries')
               .get();
 
-      Map<String, List<Map<String, dynamic>>> timetable = {};
+      if (!mounted) return;
+      final result = <String, List<Map<String, dynamic>>>{};
 
-      for (var doc in entriesSnapshot.docs) {
+      for (final doc in snapshot.docs) {
         final data = doc.data();
-        final day = data['day'] as String;
-        final period = data['period'] as int;
+        final day = data['day']?.toString();
+        final rawPeriod = data['period'];
+        final period =
+            rawPeriod is num
+                ? rawPeriod.toInt()
+                : int.tryParse(rawPeriod?.toString() ?? '');
 
-        if (!timetable.containsKey(day)) {
-          timetable[day] = [];
-        }
+        if (day == null || day.isEmpty || period == null) continue;
 
-        timetable[day]!.add({
+        result.putIfAbsent(day, () => []);
+        result[day]!.add({
           'period': period,
-          'class': data['class'],
-          'section': data['section'],
-          'subject': data['subject'],
-          'startTime': data['startTime'],
-          'endTime': data['endTime'],
-          'docId': doc.id,
+          'class': data['class']?.toString() ?? '',
+          'section': data['section']?.toString() ?? '',
+          'subject': data['subject']?.toString() ?? 'Subject',
+          'startTime': data['startTime']?.toString(),
+          'endTime': data['endTime']?.toString(),
         });
       }
 
-      // Sort periods
-      for (var day in timetable.keys) {
-        timetable[day]!.sort((a, b) => a['period'].compareTo(b['period']));
+      for (final list in result.values) {
+        list.sort((a, b) => (a['period'] as int).compareTo(b['period'] as int));
       }
 
       setState(() {
-        _timetable = timetable;
+        _timetable = result;
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('Error loading timetable: $e');
-      setState(() => _isLoading = false);
+      debugPrint('Timetable load error: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Unable to load timetable. Please try again.';
+        });
+      }
     }
+  }
+
+  Future<void> _refresh() async {
+    await _loadTimetable();
+    await _loadPeriodTimings();
+  }
+
+  void _backToDashboard() {
+    // The parent TeacherHome owns the dashboard tabs.
+    // Switch to its dashboard tab instead of popping/exiting the app.
+    widget.onBackToDashboard();
   }
 
   @override
   Widget build(BuildContext context) {
+    final entries = _timetable[_selectedDay] ?? [];
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: _background,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF253047),
+        elevation: 0,
+        leading: IconButton(
+          tooltip: 'Back to Dashboard',
+          onPressed: _backToDashboard,
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              "My Timetable",
-              style: TextStyle(fontWeight: FontWeight.bold),
+              'My Timetable',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            if (_teacherName != null)
-              Text(_teacherName!, style: const TextStyle(fontSize: 12)),
+            Text(
+              _teacherName ?? 'Teacher Schedule',
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
           ],
         ),
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadTimetable,
+            tooltip: 'Refresh',
+            onPressed: _isLoading ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body:
           _isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: CircularProgressIndicator(color: _orange))
+              : _errorMessage != null
+              ? _errorState()
               : Column(
                 children: [
-                  _buildDaySelector(),
-                  Expanded(child: _buildTimetableContent()),
+                  _header(entries.length),
+                  _daySelector(),
+                  Expanded(child: _content(entries)),
                 ],
               ),
     );
   }
 
-  Widget _buildDaySelector() {
+  Widget _header(int count) {
     return Container(
-      height: 60,
-      margin: const EdgeInsets.all(16),
-      child: ListView.builder(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF29A43), Color(0xFFEF6C35)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: _orange.withOpacity(0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'WEEKLY SCHEDULE',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  _selectedDay,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Your teaching schedule',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.18),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.menu_book_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Text(
+                  'Periods',
+                  style: TextStyle(color: Colors.white70, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _daySelector() {
+    return SizedBox(
+      height: 62,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         scrollDirection: Axis.horizontal,
         itemCount: _days.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
         itemBuilder: (context, index) {
           final day = _days[index];
-          final isSelected = _selectedDay == day;
-          final hasClasses =
-              _timetable.containsKey(day) && _timetable[day]!.isNotEmpty;
+          final selected = day == _selectedDay;
+          final hasClasses = (_timetable[day] ?? []).isNotEmpty;
 
-          return GestureDetector(
+          return InkWell(
+            borderRadius: BorderRadius.circular(13),
             onTap: () => setState(() => _selectedDay = day),
-            child: Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.orange : Colors.white,
-                borderRadius: BorderRadius.circular(25),
+                color: selected ? _orange : Colors.white,
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(
-                  color: isSelected ? Colors.orange : Colors.grey.shade300,
+                  color: selected ? _orange : const Color(0xFFE5E9F0),
                 ),
               ),
               child: Row(
                 children: [
-                  if (hasClasses)
+                  if (hasClasses) ...[
                     Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.green,
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: selected ? Colors.white : Colors.green,
                         shape: BoxShape.circle,
                       ),
                     ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 7),
+                  ],
                   Text(
-                    day,
+                    day.substring(0, 3),
                     style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black87,
+                      color: selected ? Colors.white : const Color(0xFF374151),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -238,86 +404,202 @@ class _TeacherViewTimetableState extends State<TeacherViewTimetable> {
     );
   }
 
-  Widget _buildTimetableContent() {
-    final dayEntries = _timetable[_selectedDay] ?? [];
-
-    if (dayEntries.isEmpty) {
+  Widget _content(List<Map<String, dynamic>> entries) {
+    if (entries.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.calendar_today, size: 80, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
-            Text(
-              "No classes scheduled for $_selectedDay",
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.calendar_month_rounded,
+                size: 52,
+                color: _orange.withOpacity(0.7),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'No Classes Scheduled',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'There are no classes scheduled for $_selectedDay.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: dayEntries.length,
-      itemBuilder: (context, index) {
-        final entry = dayEntries[index];
-        return _buildPeriodCard(entry);
-      },
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      itemCount: entries.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 11),
+      itemBuilder: (context, index) => _periodCard(entries[index]),
     );
   }
 
-  Widget _buildPeriodCard(Map<String, dynamic> entry) {
-    final period = entry['period'];
-    final startTime =
+  Widget _periodCard(Map<String, dynamic> entry) {
+    final period = entry['period'] as int;
+    final start =
         entry['startTime'] ?? _periodTimings[period]?['start'] ?? 'N/A';
-    final endTime = entry['endTime'] ?? _periodTimings[period]?['end'] ?? 'N/A';
+    final end = entry['endTime'] ?? _periodTimings[period]?['end'] ?? 'N/A';
+    final subject = entry['subject']?.toString() ?? 'Subject';
+    final className = entry['class']?.toString() ?? '';
+    final section = entry['section']?.toString() ?? '';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE9EDF3)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.035),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Colors.orange,
-          child: Text(
-            period.toString(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _orange.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Text(
+              '$period',
+              style: const TextStyle(
+                color: _orange,
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-        ),
-        title: Text(
-          "Period $period - ${entry['subject']}",
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  subject,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF263238),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '$start - $end',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.groups_rounded,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        section.isEmpty
+                            ? 'Class: $className'
+                            : 'Class: $className - $section',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF667085),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 7),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3E8),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'P$period',
+              style: const TextStyle(
+                color: _orange,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _errorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text("Time: $startTime - $endTime"),
-            const SizedBox(height: 4),
-            Text("Class: ${entry['class']} - ${entry['section']}"),
-          ],
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.orange.shade100,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            entry['subject'],
-            style: TextStyle(
-              color: Colors.orange.shade700,
-              fontWeight: FontWeight.bold,
+            const Icon(
+              Icons.cloud_off_rounded,
+              size: 52,
+              color: Colors.redAccent,
             ),
-          ),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to Load Timetable',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage ?? 'Something went wrong.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: _loadInitialData,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _orange,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
         ),
       ),
     );

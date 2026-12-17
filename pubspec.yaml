@@ -42,9 +42,9 @@ dependencies:
   splash_view: ^2.0.1
   firebase_auth: ^6.0.0
   cloud_firestore: ^6.0.0
-  firebase_storage: ^13.0.0
+  firebase_storage: ^13.1.0
   firebase_core: ^4.0.0
-  image_picker: ^1.1.2
+  image_picker: ^1.2.3
   image_cropper: ^9.1.0
   http: ^1.0.0
   fl_chart: ^0.68.0

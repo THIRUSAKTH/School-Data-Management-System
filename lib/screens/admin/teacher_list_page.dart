@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'assign_class_to_teacher_page.dart';
@@ -22,6 +23,8 @@ class _TeacherListPageState extends State<TeacherListPage> {
   String _searchQuery = "";
   String? _selectedDepartmentFilter;
   List<String> _availableDepartments = [];
+  final Set<String> _selectedTeacherIds = <String>{};
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -46,11 +49,107 @@ class _TeacherListPageState extends State<TeacherListPage> {
         }
       }
 
+      if (!mounted) return;
       setState(() {
         _availableDepartments = departments.toList()..sort();
       });
     } catch (e) {
       debugPrint('Error loading departments: $e');
+    }
+  }
+
+
+  CollectionReference<Map<String, dynamic>> get _teachersCollection =>
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('teachers');
+
+  Future<bool> _confirmDelete({
+    required String title,
+    required String message,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _deleteTeacher(String teacherId, String teacherName) async {
+    final confirmed = await _confirmDelete(
+      title: 'Delete teacher?',
+      message: 'Are you sure you want to delete $teacherName? This action cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    try {
+      await _teachersCollection.doc(teacherId).delete();
+      if (!mounted) return;
+      setState(() => _selectedTeacherIds.remove(teacherId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$teacherName deleted successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to delete teacher: $e')),
+      );
+    }
+  }
+
+  Future<void> _deleteSelectedTeachers() async {
+    if (_selectedTeacherIds.isEmpty || _isDeleting) return;
+
+    final count = _selectedTeacherIds.length;
+    final confirmed = await _confirmDelete(
+      title: 'Delete selected teachers?',
+      message: 'Permanently delete $count selected teacher${count == 1 ? '' : 's'}? This action cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      final ids = _selectedTeacherIds.toList();
+      // Firestore batches support up to 500 writes. Keep each batch below that limit.
+      for (var start = 0; start < ids.length; start += 450) {
+        final end = (start + 450 < ids.length) ? start + 450 : ids.length;
+        final batch = FirebaseFirestore.instance.batch();
+        for (final id in ids.sublist(start, end)) {
+          batch.delete(_teachersCollection.doc(id));
+        }
+        await batch.commit();
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedTeacherIds.clear();
+        _isDeleting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$count teacher${count == 1 ? '' : 's'} deleted successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isDeleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Bulk delete failed: $e')),
+      );
     }
   }
 
@@ -66,16 +165,35 @@ class _TeacherListPageState extends State<TeacherListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: Text(
           _getPageTitle(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
         ),
-        backgroundColor: Colors.blue,
+        backgroundColor: const Color(0xFF2457C5),
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          if (!widget.isAssignMode && !widget.isSubjectAssignMode &&
+              _selectedTeacherIds.isNotEmpty)
+            IconButton(
+              tooltip: "Delete selected teachers",
+              onPressed: _isDeleting ? null : _deleteSelectedTeachers,
+              icon: _isDeleting
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+                  : Badge(
+                label: Text('${_selectedTeacherIds.length}'),
+                child: const Icon(Icons.delete_sweep_outlined),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () => setState(() {}),
@@ -85,11 +203,79 @@ class _TeacherListPageState extends State<TeacherListPage> {
       ),
       body: Column(
         children: [
+          _buildPageIntro(),
           _buildSearchBar(),
           if (_availableDepartments.isNotEmpty) _buildDepartmentFilter(),
           _buildTeacherCount(),
+          Expanded(child: _buildTeacherList()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPageIntro() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2457C5), Color(0xFF4388E8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2457C5).withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.groups_rounded, color: Colors.white, size: 27),
+          ),
+          const SizedBox(width: 14),
           Expanded(
-            child: _buildTeacherList(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.isSubjectAssignMode
+                      ? 'Manage Teacher Subjects'
+                      : widget.isAssignMode
+                      ? 'Assign Classes to Teachers'
+                      : 'Your Teaching Team',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.isSubjectAssignMode
+                      ? 'Choose a teacher to update their subjects.'
+                      : widget.isAssignMode
+                      ? 'Choose a teacher to manage class assignments.'
+                      : 'View, search and manage teacher information.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -98,11 +284,11 @@ class _TeacherListPageState extends State<TeacherListPage> {
 
   Widget _buildSearchBar() {
     return Container(
-      margin: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: TextField(
         decoration: InputDecoration(
           hintText: "Search by name, email, or phone...",
-          prefixIcon: const Icon(Icons.search, color: Colors.blue),
+          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF2457C5)),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
             icon: const Icon(Icons.clear),
@@ -113,17 +299,18 @@ class _TeacherListPageState extends State<TeacherListPage> {
               : null,
           filled: true,
           fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: Color(0xFFE3E8F1)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: Color(0xFFE3E8F1)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.blue, width: 1),
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: Color(0xFF2457C5), width: 1.5),
           ),
         ),
         onChanged: (value) {
@@ -222,6 +409,18 @@ class _TeacherListPageState extends State<TeacherListPage> {
           return const Center(child: CircularProgressIndicator());
         }
 
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Unable to load teachers. Please check your connection and try again.\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          );
+        }
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return _emptyState();
         }
@@ -296,9 +495,11 @@ class _TeacherListPageState extends State<TeacherListPage> {
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
-                elevation: 2,
+                elevation: 0,
+                color: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: Color(0xFFE8EDF5)),
                 ),
                 child: InkWell(
                   onTap: widget.isAssignMode || widget.isSubjectAssignMode
@@ -319,26 +520,39 @@ class _TeacherListPageState extends State<TeacherListPage> {
                     }
                   }
                       : null,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
+                        if (!widget.isAssignMode && !widget.isSubjectAssignMode)
+                          Checkbox(
+                            value: _selectedTeacherIds.contains(doc.id),
+                            onChanged: (selected) {
+                              setState(() {
+                                if (selected == true) {
+                                  _selectedTeacherIds.add(doc.id);
+                                } else {
+                                  _selectedTeacherIds.remove(doc.id);
+                                }
+                              });
+                            },
+                          ),
                         // Avatar
                         Container(
-                          width: 60,
-                          height: 60,
+                          width: 54,
+                          height: 54,
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade100,
-                            borderRadius: BorderRadius.circular(30),
+                            color: const Color(0xFFEAF1FF),
+                            borderRadius: BorderRadius.circular(17),
                           ),
                           child: Center(
                             child: Text(
                               name.isNotEmpty ? name[0].toUpperCase() : "T",
                               style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue.shade700,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF2457C5),
                               ),
                             ),
                           ),
@@ -468,20 +682,41 @@ class _TeacherListPageState extends State<TeacherListPage> {
                             ),
                           )
                         else
-                          IconButton(
-                            icon: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => AssignClassToTeacherPage(
-                                    schoolId: widget.schoolId,
-                                    teacherId: doc.id,
-                                    teacherName: name,
-                                  ),
-                                ),
-                              );
-                            },
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Edit teacher',
+                                icon: const Icon(Icons.edit_outlined,
+                                    color: Colors.blue, size: 21),
+                                onPressed: () => _editTeacher(doc.id, data),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete teacher',
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.red, size: 21),
+                                onPressed: _isDeleting
+                                    ? null
+                                    : () => _deleteTeacher(doc.id, name),
+                              ),
+                              IconButton(
+                                tooltip: 'Assign class',
+                                icon: const Icon(Icons.arrow_forward_ios,
+                                    size: 16, color: Colors.grey),
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => AssignClassToTeacherPage(
+                                        schoolId: widget.schoolId,
+                                        teacherId: doc.id,
+                                        teacherName: name,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                       ],
                     ),
@@ -592,6 +827,305 @@ class _TeacherListPageState extends State<TeacherListPage> {
       'subjects': subjects,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+
+  Future<void> _showTeacherUpdatedDialog(String teacherName) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 14,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(26, 28, 26, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 70,
+                height: 70,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE8F6EE),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check_rounded, color: Color(0xFF218653), size: 40),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Teacher Details Updated!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFF202938),
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                '$teacherName\'s information has been updated successfully.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF687386),
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF218653),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editTeacher(
+      String teacherId,
+      Map<String, dynamic> currentData,
+      ) async {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(
+      text: (currentData['name'] ?? currentData['teacherName'] ?? '').toString(),
+    );
+    final phoneController = TextEditingController(
+      text: (currentData['phone'] ?? '').toString(),
+    );
+    final qualificationController = TextEditingController(
+      text: (currentData['qualification'] ?? '').toString(),
+    );
+    final experienceController = TextEditingController(
+      text: (currentData['experience'] ?? '').toString(),
+    );
+    final addressController = TextEditingController(
+      text: (currentData['address'] ?? '').toString(),
+    );
+
+    String? gender = currentData['gender']?.toString();
+    const genders = ['Male', 'Female', 'Other'];
+    if (gender != null && !genders.contains(gender)) gender = null;
+
+    String? department = currentData['department']?.toString();
+    const departments = [
+      'Tamil', 'English', 'Mathematics', 'Science', 'Physics',
+      'Chemistry', 'Biology', 'History', 'Geography',
+      'Computer Science', 'Accountancy', 'Commerce', 'Economics',
+      'Physical Education', 'Arts', 'Music',
+    ];
+    if (department != null && !departments.contains(department)) {
+      department = null;
+    }
+
+    final subjects = <String>[
+      'Tamil', 'English', 'Mathematics', 'Physics', 'Chemistry',
+      'Biology', 'History', 'Geography', 'Computer Science',
+      'Accountancy', 'Commerce', 'Economics', 'Physical Education',
+      'Art', 'Music',
+    ];
+    final selectedSubjects = List<String>.from(
+      (currentData['subjects'] as List? ?? []).map((e) => e.toString()),
+    );
+    for (final subject in selectedSubjects) {
+      if (!subjects.contains(subject)) subjects.add(subject);
+    }
+
+    DateTime? joiningDate;
+    final rawDate = currentData['joiningDate'];
+    if (rawDate is Timestamp) {
+      joiningDate = rawDate.toDate();
+    } else if (rawDate is String && rawDate.isNotEmpty) {
+      joiningDate = DateTime.tryParse(rawDate);
+    }
+
+    bool saving = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !saving,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.edit_note_rounded, color: Color(0xFF2457C5)),
+              SizedBox(width: 10),
+              Expanded(child: Text('Edit Teacher Details')),
+            ],
+          ),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(labelText: 'Full Name *'),
+                      validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Enter teacher name' : null,
+                    ),
+                    TextFormField(
+                      controller: phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(labelText: 'Phone Number'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: gender,
+                      decoration: const InputDecoration(labelText: 'Gender'),
+                      items: genders.map((v) =>
+                          DropdownMenuItem(value: v, child: Text(v))).toList(),
+                      onChanged: (v) => setDialogState(() => gender = v),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: department,
+                      decoration: const InputDecoration(labelText: 'Department'),
+                      items: departments.map((v) =>
+                          DropdownMenuItem(value: v, child: Text(v))).toList(),
+                      onChanged: (v) => setDialogState(() => department = v),
+                    ),
+                    TextFormField(
+                      controller: qualificationController,
+                      decoration: const InputDecoration(labelText: 'Qualification'),
+                    ),
+                    TextFormField(
+                      controller: experienceController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Years of Experience'),
+                    ),
+                    TextFormField(
+                      controller: addressController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'Address'),
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Subjects', style: Theme.of(context).textTheme.titleSmall),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: subjects.map((subject) => FilterChip(
+                        label: Text(subject),
+                        selected: selectedSubjects.contains(subject),
+                        onSelected: (selected) => setDialogState(() {
+                          if (selected) {
+                            if (!selectedSubjects.contains(subject)) {
+                              selectedSubjects.add(subject);
+                            }
+                          } else {
+                            selectedSubjects.remove(subject);
+                          }
+                        }),
+                      )).toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(joiningDate == null
+                              ? 'Joining date: Not set'
+                              : 'Joining date: ${joiningDate!.day}/${joiningDate!.month}/${joiningDate!.year}'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: dialogContext,
+                              initialDate: joiningDate ?? DateTime.now(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime.now(),
+                            );
+                            if (picked != null) {
+                              setDialogState(() => joiningDate = picked);
+                            }
+                          },
+                          child: const Text('Choose date'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton.icon(
+              onPressed: saving ? null : () async {
+                if (!formKey.currentState!.validate()) return;
+                setDialogState(() => saving = true);
+                try {
+                  final updates = <String, dynamic>{
+                    'name': nameController.text.trim(),
+                    'phone': phoneController.text.trim(),
+                    'gender': gender,
+                    'department': department,
+                    'qualification': qualificationController.text.trim(),
+                    'experience': experienceController.text.trim(),
+                    'address': addressController.text.trim(),
+                    'subjects': selectedSubjects,
+                    'joiningDate': joiningDate == null
+                        ? null
+                        : '${joiningDate!.year}-${joiningDate!.month.toString().padLeft(2, '0')}-${joiningDate!.day.toString().padLeft(2, '0')}',
+                    'updatedAt': FieldValue.serverTimestamp(),
+                  };
+                  await _teachersCollection.doc(teacherId).update(updates);
+                  if (!mounted) return;
+                  Navigator.pop(dialogContext);
+                  await _loadDepartments();
+                  if (!mounted) return;
+                  await _showTeacherUpdatedDialog(
+                    nameController.text.trim().isEmpty
+                        ? 'Teacher'
+                        : nameController.text.trim(),
+                  );
+                } catch (e) {
+                  setDialogState(() => saving = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Unable to update teacher: $e')),
+                  );
+                }
+              },
+              icon: saving
+                  ? const SizedBox(
+                width: 16, height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+                  : const Icon(Icons.save_outlined),
+              label: const Text('Save Changes'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameController.dispose();
+    phoneController.dispose();
+    qualificationController.dispose();
+    experienceController.dispose();
+    addressController.dispose();
   }
 
   Widget _emptyState() {

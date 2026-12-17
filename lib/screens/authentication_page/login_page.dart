@@ -72,8 +72,6 @@ class _LoginPageState extends State<LoginPage> {
         password: defaultAdminPassword,
       );
 
-      print("📝 Default admin account created successfully");
-
       final user = FirebaseAuth.instance.currentUser!;
 
       await FirebaseFirestore.instance
@@ -91,7 +89,6 @@ class _LoginPageState extends State<LoginPage> {
 
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
-        print("✅ Default admin already exists");
       }
     }
   }
@@ -123,209 +120,232 @@ class _LoginPageState extends State<LoginPage> {
     return Scaffold(
       backgroundColor: roleColor,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(roleIcon, size: 50, color: Colors.white),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  "${widget.role} Login",
-                  style: const TextStyle(
-                    fontSize: 24,
+        child: Stack(
+          children: [
+            // Back button returns to the role-selection screen.
+            Positioned(
+              top: 4,
+              left: 4,
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Back to role selection',
+                  icon: const Icon(
+                    Icons.arrow_back,
                     color: Colors.white,
-                    fontWeight: FontWeight.bold,
                   ),
+                  onPressed: () {
+                    Navigator.of(context).maybePop();
+                  },
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  widget.role == "Admin"
-                      ? "Enter your credentials or use default admin account"
-                      : "Login with credentials provided by admin",
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withOpacity(0.85),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 30),
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+              ),
+            ),
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Default Credentials Info Card - ONLY FOR ADMIN
-                      if (widget.role == "Admin")
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.deepPurple.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.deepPurple.shade200),
+                      child: Icon(roleIcon, size: 50, color: Colors.white),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      "${widget.role} Login",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.role == "Admin"
+                          ? "Enter your credentials or use default admin account"
+                          : "Login with credentials provided by admin",
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 30),
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
                           ),
-                          child: Column(
-                            children: [
-                              const Row(
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          // Default Credentials Info Card - ONLY FOR ADMIN
+                          if (widget.role == "Admin")
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              margin: const EdgeInsets.only(bottom: 16),
+                              decoration: BoxDecoration(
+                                color: Colors.deepPurple.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.deepPurple.shade200),
+                              ),
+                              child: Column(
                                 children: [
-                                  Icon(Icons.info_outline, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Default Admin Credentials",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                                  const Row(
+                                    children: [
+                                      Icon(Icons.info_outline, size: 18),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        "Default Admin Credentials",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.email, size: 16, color: Color(0xFF0F9B8E)),
+                                            const SizedBox(width: 8),
+                                            const Text("Email:", style: TextStyle(fontWeight: FontWeight.w500)),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              defaultAdminEmail,
+                                              style: const TextStyle(
+                                                color: Color(0xFF0F9B8E),
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.lock, size: 16, color: Color(0xFF0F9B8E)),
+                                            const SizedBox(width: 8),
+                                            const Text("Password:", style: TextStyle(fontWeight: FontWeight.w500)),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              defaultAdminPassword,
+                                              style: const TextStyle(
+                                                color: Color(0xFF0F9B8E),
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
+                            ),
+
+                          _buildTextField(
+                            emailController,
+                            "Email Address",
+                            Icons.email_outlined,
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            passwordController,
+                            "Password",
+                            Icons.lock_outline,
+                            isPassword: true,
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Fill Default Credentials Button - ONLY FOR ADMIN
+                          if (widget.role == "Admin")
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: isLoading ? null : _fillDefaultCredentials,
+                                icon: const Icon(Icons.edit, size: 18),
+                                label: const Text("Use Default Credentials"),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Color(0xFF0F9B8E),
+                                  side: const BorderSide(color: Color(0xFF0F9B8E)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          const SizedBox(height: 8),
+
+                          SizedBox(
+                            width: double.infinity,
+                            child: TextButton(
+                              onPressed: _forgotPassword,
+                              child: const Text("Forgot Password?"),
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+
+                          // Sign In Button
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: roleColor,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: isLoading ? null : _loginUser,
+                              child: isLoading
+                                  ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
+                                  strokeWidth: 2,
                                 ),
-                                child: Column(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.email, size: 16, color: Color(0xFF0F9B8E)),
-                                        const SizedBox(width: 8),
-                                        const Text("Email:", style: TextStyle(fontWeight: FontWeight.w500)),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          defaultAdminEmail,
-                                          style: const TextStyle(
-                                            color: Color(0xFF0F9B8E),
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.lock, size: 16, color: Color(0xFF0F9B8E)),
-                                        const SizedBox(width: 8),
-                                        const Text("Password:", style: TextStyle(fontWeight: FontWeight.w500)),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          defaultAdminPassword,
-                                          style: const TextStyle(
-                                            color: Color(0xFF0F9B8E),
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                              )
+                                  : const Text(
+                                "Sign In",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-
-                      _buildTextField(
-                        emailController,
-                        "Email Address",
-                        Icons.email_outlined,
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        passwordController,
-                        "Password",
-                        Icons.lock_outline,
-                        isPassword: true,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Fill Default Credentials Button - ONLY FOR ADMIN
-                      if (widget.role == "Admin")
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: isLoading ? null : _fillDefaultCredentials,
-                            icon: const Icon(Icons.edit, size: 18),
-                            label: const Text("Use Default Credentials"),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Color(0xFF0F9B8E),
-                              side: const BorderSide(color: Color(0xFF0F9B8E)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
                             ),
                           ),
-                        ),
-
-                      const SizedBox(height: 8),
-
-                      SizedBox(
-                        width: double.infinity,
-                        child: TextButton(
-                          onPressed: _forgotPassword,
-                          child: const Text("Forgot Password?"),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 15),
-
-                      // Sign In Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: roleColor,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: isLoading ? null : _loginUser,
-                          child: isLoading
-                              ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                              : const Text(
-                            "Sign In",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -415,7 +435,7 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       final uid = user.uid;
-      final roleCollection = widget.role.toLowerCase() + "s";
+      final roleCollection = "${widget.role.toLowerCase()}s";
       final roleRef = FirebaseFirestore.instance
           .collection('schools')
           .doc(AppConfig.schoolId)

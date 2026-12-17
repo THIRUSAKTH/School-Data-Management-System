@@ -692,25 +692,11 @@ class _AdminAddTeacherPageState extends State<AdminAddTeacherPage> {
           .set(teacherData);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "✅ Teacher created successfully!\n\nEmail: $email\nPassword: $password",
-              style: const TextStyle(fontSize: 13),
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 5),
-          ),
-        );
+        await _showTeacherCreatedDialog(email: email, password: password);
 
-        // Clear form after success
+        if (!mounted) return;
         _clearForm();
-
-        // Wait a moment before popping
-        await Future.delayed(const Duration(seconds: 2));
-        if (mounted) {
-          Navigator.pop(context);
-        }
+        Navigator.pop(context, true);
       }
     } on FirebaseAuthException catch (e) {
       String errorMessage = "";
@@ -755,6 +741,165 @@ class _AdminAddTeacherPageState extends State<AdminAddTeacherPage> {
       _showPassword = false;
       _showConfirmPassword = false;
     });
+  }
+
+
+  Future<void> _showTeacherCreatedDialog({
+    required String email,
+    required String password,
+  }) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 68,
+                  width: 68,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F5EE),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF218653),
+                    size: 38,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Teacher Added Successfully',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF20242C),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'The teacher account has been created and saved successfully.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF687180),
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F8FA),
+                    border: Border.all(color: const Color(0xFFE7EAF0)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'LOGIN DETAILS',
+                        style: TextStyle(
+                          color: Color(0xFF8992A0),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Email address',
+                        style: TextStyle(
+                          color: Color(0xFF687180),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SelectableText(
+                        email,
+                        style: const TextStyle(
+                          color: Color(0xFF252B35),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Temporary password',
+                        style: TextStyle(
+                          color: Color(0xFF687180),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SelectableText(
+                        password,
+                        style: const TextStyle(
+                          color: Color(0xFF252B35),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Please share these login details securely. The teacher should change the password after the first login.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF8992A0),
+                    fontSize: 11,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF218653),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showError(String message) {

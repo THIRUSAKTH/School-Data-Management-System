@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+
+bool _hasApplicableSection(String? section) {
+  final value = section?.trim() ?? '';
+  if (value.isEmpty) return false;
+
+  final normalized = value.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+  return normalized != 'NA' &&
+      normalized != 'N/A' &&
+      normalized != 'NOT APPLICABLE';
+}
+
 class ClassManagementPage extends StatefulWidget {
   final String schoolId;
 
@@ -14,6 +25,8 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
   String _searchText = "";
   bool _isLoading = false;
   bool _isRefreshing = false;
+  final Set<String> _selectedClassIds = <String>{};
+  bool _isDeleting = false;
 
   // Cache for teacher names
   final Map<String, String> _teacherNameCache = {};
@@ -27,12 +40,12 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
 
     try {
       final doc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('teachers')
-              .doc(id)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('teachers')
+          .doc(id)
+          .get();
 
       final name = doc.exists ? (doc.data()?['name'] ?? "Unknown") : "Unknown";
       _teacherNameCache[id] = name;
@@ -70,15 +83,15 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
       barrierDismissible: true,
       builder:
           (context) => EditClassDialog(
-            schoolId: widget.schoolId,
-            className: data['class'] ?? 'Unknown',
-            section: data['section'] ?? '',
-            initialClassTeacher: data['classTeacherId'] as String?,
-            initialSubjectTeachers:
-                data['subjectTeachers'] != null
-                    ? Map<String, dynamic>.from(data['subjectTeachers'])
-                    : {},
-          ),
+        schoolId: widget.schoolId,
+        className: data['class'] ?? 'Unknown',
+        section: data['section'] ?? '',
+        initialClassTeacher: data['classTeacherId'] as String?,
+        initialSubjectTeachers:
+        data['subjectTeachers'] != null
+            ? Map<String, dynamic>.from(data['subjectTeachers'])
+            : {},
+      ),
     );
 
     if (result != null && mounted) {
@@ -96,10 +109,10 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
             .collection('classes')
             .doc(classDoc.id)
             .update({
-              "classTeacherId": result['classTeacherId'],
-              "subjectTeachers": result['subjectTeachers'],
-              "updatedAt": FieldValue.serverTimestamp(),
-            });
+          "classTeacherId": result['classTeacherId'],
+          "subjectTeachers": result['subjectTeachers'],
+          "updatedAt": FieldValue.serverTimestamp(),
+        });
 
         _teacherNameCache.clear();
 
@@ -121,6 +134,122 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
     }
   }
 
+  CollectionReference<Map<String, dynamic>> get _classesCollection =>
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('classes');
+
+  Future<bool> _confirmDelete({
+    required String title,
+    required String message,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _deleteClass(DocumentSnapshot classDoc) async {
+    final data = classDoc.data() as Map<String, dynamic>? ?? {};
+    final className = data['class']?.toString() ?? 'Unknown';
+    final section = data['section']?.toString() ?? '';
+    final label = _hasApplicableSection(section) ? '$className - $section' : className;
+
+    final confirmed = await _confirmDelete(
+      title: 'Delete class?',
+      message: 'Are you sure you want to delete "$label"? This action cannot be undone.',
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      await _classesCollection.doc(classDoc.id).delete();
+      if (!mounted) return;
+      setState(() => _selectedClassIds.remove(classDoc.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label deleted successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to delete $label: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteSelectedClasses() async {
+    if (_selectedClassIds.isEmpty || _isDeleting) return;
+    final count = _selectedClassIds.length;
+    final confirmed = await _confirmDelete(
+      title: 'Delete selected classes?',
+      message: 'Delete $count selected class${count == 1 ? '' : 'es'}? This action cannot be undone.',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      final ids = _selectedClassIds.toList();
+      // Firestore batches support up to 500 writes. Keep each batch below that limit.
+      for (var start = 0; start < ids.length; start += 450) {
+        final batch = FirebaseFirestore.instance.batch();
+        final chunk = ids.skip(start).take(450);
+        for (final id in chunk) {
+          batch.delete(_classesCollection.doc(id));
+        }
+        await batch.commit();
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedClassIds.clear();
+        _isDeleting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$count classes deleted successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isDeleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Some classes could not be deleted: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _toggleClassSelection(String id, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedClassIds.add(id);
+      } else {
+        _selectedClassIds.remove(id);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -134,18 +263,44 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          if (_selectedClassIds.isNotEmpty)
+            IconButton(
+              tooltip: 'Delete ${_selectedClassIds.length} selected classes',
+              onPressed: _isDeleting ? null : _deleteSelectedClasses,
+              icon: _isDeleting
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+                  : Badge(
+                label: Text('${_selectedClassIds.length}'),
+                child: const Icon(Icons.delete_sweep_rounded),
+              ),
+            ),
+          if (_selectedClassIds.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear selection',
+              onPressed: _isDeleting
+                  ? null
+                  : () => setState(() => _selectedClassIds.clear()),
+              icon: const Icon(Icons.close_rounded),
+            ),
           IconButton(
             icon:
-                _isRefreshing
-                    ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                    : const Icon(Icons.refresh),
+            _isRefreshing
+                ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+                : const Icon(Icons.refresh),
             onPressed: _isRefreshing ? null : _refreshData,
             tooltip: "Refresh",
           ),
@@ -156,9 +311,9 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
           _buildSearchBar(),
           Expanded(
             child:
-                _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _buildClassList(),
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _buildClassList(),
           ),
         ],
       ),
@@ -173,12 +328,12 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
           hintText: "Search by class name...",
           prefixIcon: const Icon(Icons.search, color: Colors.blue),
           suffixIcon:
-              _searchText.isNotEmpty
-                  ? IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () => setState(() => _searchText = ""),
-                  )
-                  : null,
+          _searchText.isNotEmpty
+              ? IconButton(
+            icon: const Icon(Icons.clear),
+            onPressed: () => setState(() => _searchText = ""),
+          )
+              : null,
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
@@ -207,12 +362,12 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
     return StreamBuilder<QuerySnapshot>(
       key: ValueKey('class_list_${widget.schoolId}'),
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('classes')
-              .orderBy('class')
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('classes')
+          .orderBy('class')
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -255,11 +410,11 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
         }
 
         final docs =
-            snapshot.data!.docs.where((doc) {
-              final data = doc.data() as Map<String, dynamic>;
-              final name = "${data['class']} ${data['section']}".toLowerCase();
-              return name.contains(_searchText);
-            }).toList();
+        snapshot.data!.docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          final name = "${data['class']} ${data['section']}".toLowerCase();
+          return name.contains(_searchText);
+        }).toList();
 
         if (docs.isEmpty) {
           return Center(
@@ -296,30 +451,56 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: ExpansionTile(
-                  leading: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade100,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.class_,
-                      color: Colors.blue.shade700,
-                      size: 28,
-                    ),
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        value: _selectedClassIds.contains(doc.id),
+                        onChanged: (value) =>
+                            _toggleClassSelection(doc.id, value ?? false),
+                        activeColor: Colors.blue,
+                      ),
+                      Container(
+                        width: 42,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.class_,
+                          color: Colors.blue.shade700,
+                          size: 25,
+                        ),
+                      ),
+                    ],
                   ),
                   title: Text(
-                    "$className - ${section.isEmpty ? 'A' : section}",
+                    _hasApplicableSection(section.toString())
+                        ? "$className - ${section.toString().trim()}"
+                        : className.toString(),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit, color: Colors.blue),
-                    onPressed: () => _showEditDialog(doc),
-                    tooltip: "Edit Class",
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.blue),
+                        onPressed: () => _showEditDialog(doc),
+                        tooltip: "Edit Class",
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.red,
+                        ),
+                        onPressed: _isDeleting ? null : () => _deleteClass(doc),
+                        tooltip: "Delete Class",
+                      ),
+                    ],
                   ),
                   children: [
                     Padding(
@@ -341,7 +522,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         "Class Teacher",
@@ -353,9 +534,9 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                       const SizedBox(height: 2),
                                       FutureBuilder(
                                         future:
-                                            classTeacherId != null
-                                                ? getTeacherName(classTeacherId)
-                                                : Future.value("Not Assigned"),
+                                        classTeacherId != null
+                                            ? getTeacherName(classTeacherId)
+                                            : Future.value("Not Assigned"),
                                         builder: (context, snapshot) {
                                           return Text(
                                             snapshot.data ?? "Loading...",
@@ -406,7 +587,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             entry.key,
@@ -558,7 +739,11 @@ class _EditClassDialogState extends State<EditClassDialog> {
         children: [
           const Icon(Icons.edit, color: Colors.blue),
           const SizedBox(width: 8),
-          Text("Edit ${widget.className} - ${widget.section}"),
+          Text(
+            _hasApplicableSection(widget.section)
+                ? "Edit ${widget.className} - ${widget.section.trim()}"
+                : "Edit ${widget.className}",
+          ),
         ],
       ),
       content: SizedBox(
@@ -579,11 +764,11 @@ class _EditClassDialogState extends State<EditClassDialog> {
                 width: double.infinity,
                 child: StreamBuilder<QuerySnapshot>(
                   stream:
-                      FirebaseFirestore.instance
-                          .collection('schools')
-                          .doc(widget.schoolId)
-                          .collection('teachers')
-                          .snapshots(),
+                  FirebaseFirestore.instance
+                      .collection('schools')
+                      .doc(widget.schoolId)
+                      .collection('teachers')
+                      .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
@@ -621,7 +806,7 @@ class _EditClassDialogState extends State<EditClassDialog> {
                       ],
                       onChanged:
                           (value) =>
-                              setState(() => _selectedClassTeacher = value),
+                          setState(() => _selectedClassTeacher = value),
                     );
                   },
                 ),
@@ -721,11 +906,11 @@ class _EditClassDialogState extends State<EditClassDialog> {
                     const SizedBox(height: 8),
                     StreamBuilder<QuerySnapshot>(
                       stream:
-                          FirebaseFirestore.instance
-                              .collection('schools')
-                              .doc(widget.schoolId)
-                              .collection('teachers')
-                              .snapshots(),
+                      FirebaseFirestore.instance
+                          .collection('schools')
+                          .doc(widget.schoolId)
+                          .collection('teachers')
+                          .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
@@ -753,17 +938,17 @@ class _EditClassDialogState extends State<EditClassDialog> {
                             ),
                           ),
                           items:
-                              teachers.map((t) {
-                                final data = t.data() as Map<String, dynamic>;
-                                return DropdownMenuItem(
-                                  value: t.id,
-                                  child: Text(data['name'] ?? 'Unknown'),
-                                );
-                              }).toList(),
+                          teachers.map((t) {
+                            final data = t.data() as Map<String, dynamic>;
+                            return DropdownMenuItem(
+                              value: t.id,
+                              child: Text(data['name'] ?? 'Unknown'),
+                            );
+                          }).toList(),
                           onChanged:
                               (value) => setState(
                                 () => _selectedTeacherForSubject = value,
-                              ),
+                          ),
                         );
                       },
                     ),
@@ -813,12 +998,12 @@ class _EditClassDialogState extends State<EditClassDialog> {
     if (id.isEmpty) return "Not Assigned";
     try {
       final doc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('teachers')
-              .doc(id)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('teachers')
+          .doc(id)
+          .get();
       return doc.exists ? (doc.data()?['name'] ?? "Unknown") : "Unknown";
     } catch (e) {
       return "Unknown";

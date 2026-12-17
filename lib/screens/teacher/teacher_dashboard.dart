@@ -1,4 +1,6 @@
 // lib/screens/teacher/teacher_dashboard.dart
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +10,7 @@ import 'package:schoolprojectjan/app_config.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_exam_schedule.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_notice_view_page.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_upload_marks.dart';
+import 'package:schoolprojectjan/screens/teacher/teacher_report_card_page.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_homework_dashboard.dart';
 import 'select_class_attendance_page.dart';
 import 'attendance_report_page.dart';
@@ -21,16 +24,18 @@ class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
 
   @override
-  State<TeacherDashboard> createState() => _TeacherDashboardState();
+  State<TeacherDashboard> createState() => TeacherDashboardState();
 }
 
-class _TeacherDashboardState extends State<TeacherDashboard> {
+class TeacherDashboardState extends State<TeacherDashboard> {
   String? _teacherName;
+  Map<String, dynamic> _teacherData = {};
   int _todayClasses = 0;
   int _totalStudents = 0;
   int _pendingSubmissions = 0;
   int _pendingLeaveRequests = 0; // ✅ NEW: For leave badge
   List<Map<String, dynamic>> _todaySchedule = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _timetableSubscription;
   List<Map<String, dynamic>> _assignedClasses = [];
   bool _isLoading = true;
 
@@ -39,26 +44,48 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     super.initState();
     _loadTeacherData();
     _loadTodaySchedule();
+    _listenToTeacherTimetable();
     _loadPendingSubmissions();
     _loadPendingLeaveRequests(); // ✅ NEW: Load pending leaves
   }
 
-  // ✅ NEW: Load pending leave requests
-  Future<void> _loadPendingLeaveRequests() async {
-    try {
-      final teacherUid = FirebaseAuth.instance.currentUser!.uid;
+  @override
+  void dispose() {
+    _timetableSubscription?.cancel();
+    super.dispose();
+  }
 
-      final leaveSnapshot = await FirebaseFirestore.instance
+  // Load pending leave requests from the same school-scoped collection
+  // used by TeacherLeaveApplication:
+  // schools/{schoolId}/leave_requests
+  Future<void> _loadPendingLeaveRequests() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _pendingLeaveRequests = 0);
+      return;
+    }
+
+    try {
+      final leaveSnapshot =
+      await FirebaseFirestore.instance
+          .collection(AppConfig.schoolsCollection)
+          .doc(AppConfig.schoolId)
           .collection('leave_requests')
-          .where('teacherId', isEqualTo: teacherUid)
+          .where('teacherId', isEqualTo: user.uid)
           .where('status', isEqualTo: 'pending')
           .get();
 
+      if (!mounted) return;
       setState(() {
         _pendingLeaveRequests = leaveSnapshot.docs.length;
       });
+    } on FirebaseException catch (e) {
+      debugPrint(
+        'Firestore error loading pending teacher leave requests: '
+            '${e.code} ${e.message}',
+      );
     } catch (e) {
-      debugPrint('Error loading pending leaves: $e');
+      debugPrint('Error loading pending teacher leave requests: $e');
     }
   }
 
@@ -67,7 +94,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
     try {
       final teacherUid = FirebaseAuth.instance.currentUser!.uid;
-      final teacherDoc = await FirebaseFirestore.instance
+      final teacherDoc =
+      await FirebaseFirestore.instance
           .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('teachers')
@@ -77,7 +105,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
       if (teacherDoc.docs.isNotEmpty) {
         final data = teacherDoc.docs.first.data();
+        if (!mounted) return;
         setState(() {
+          _teacherData = Map<String, dynamic>.from(data);
           _teacherName = data['name'] ?? "Teacher";
           _assignedClasses = List<Map<String, dynamic>>.from(
             data['assignedClasses'] ?? [],
@@ -86,7 +116,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
         int totalStudents = 0;
         for (var classInfo in _assignedClasses) {
-          final studentsSnapshot = await FirebaseFirestore.instance
+          final studentsSnapshot =
+          await FirebaseFirestore.instance
               .collection('schools')
               .doc(AppConfig.schoolId)
               .collection('students')
@@ -104,14 +135,15 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       debugPrint('Error loading teacher: $e');
     }
 
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _isLoading = false);
   }
 
   Future<void> _loadPendingSubmissions() async {
     try {
       final teacherUid = FirebaseAuth.instance.currentUser!.uid;
 
-      final homeworkSnapshot = await FirebaseFirestore.instance
+      final homeworkSnapshot =
+      await FirebaseFirestore.instance
           .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('homework')
@@ -126,7 +158,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         final className = data['className'] ?? '';
         final section = data['section'] ?? '';
 
-        final studentsSnapshot = await FirebaseFirestore.instance
+        final studentsSnapshot =
+        await FirebaseFirestore.instance
             .collection('schools')
             .doc(AppConfig.schoolId)
             .collection('students')
@@ -149,73 +182,460 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   Future<void> _loadTodaySchedule() async {
-    try {
-      final teacherUid = FirebaseAuth.instance.currentUser!.uid;
-      final today = DateFormat('EEEE').format(DateTime.now()).toLowerCase();
-
-      final scheduleSnapshot = await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(AppConfig.schoolId)
-          .collection('timetable')
-          .where('teacherId', isEqualTo: teacherUid)
-          .where('day', isEqualTo: today)
-          .get();
-
-      if (scheduleSnapshot.docs.isNotEmpty) {
-        final List<Map<String, dynamic>> schedule = [];
-        for (var doc in scheduleSnapshot.docs) {
-          final data = doc.data();
-          schedule.add({
-            'time': data['period']?.toString() ?? '',
-            'subject': data['subject'] ?? '',
-            'class': "${data['className'] ?? ''} - ${data['section'] ?? ''}",
-          });
-        }
-        setState(() {
-          _todaySchedule = schedule;
-          _todayClasses = schedule.length;
-        });
-      } else {
+    final teacherUid = FirebaseAuth.instance.currentUser?.uid;
+    if (teacherUid == null) {
+      if (mounted) {
         setState(() {
           _todaySchedule = [];
           _todayClasses = 0;
         });
       }
+      return;
+    }
+
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('teacher_timetable')
+          .doc(teacherUid)
+          .collection('entries')
+          .get();
+
+      if (!mounted) return;
+      _applyTodaySchedule(snapshot.docs);
     } catch (e) {
-      debugPrint('Error loading schedule: $e');
-      setState(() {
-        _todaySchedule = [];
-        _todayClasses = 0;
-      });
+      debugPrint('Error loading teacher timetable: $e');
     }
   }
 
-  void _logout(BuildContext context) {
-    showDialog(
+  void _listenToTeacherTimetable() {
+    final teacherUid = FirebaseAuth.instance.currentUser?.uid;
+    if (teacherUid == null) return;
+
+    _timetableSubscription?.cancel();
+    _timetableSubscription = FirebaseFirestore.instance
+        .collection('schools')
+        .doc(AppConfig.schoolId)
+        .collection('teacher_timetable')
+        .doc(teacherUid)
+        .collection('entries')
+        .snapshots()
+        .listen(
+          (snapshot) {
+        if (!mounted) return;
+        _applyTodaySchedule(snapshot.docs);
+      },
+      onError: (Object error) {
+        debugPrint('Error listening to teacher timetable: $error');
+      },
+    );
+  }
+
+  void _applyTodaySchedule(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+      ) {
+    final today = DateFormat('EEEE').format(DateTime.now()).toLowerCase();
+    final schedule = docs
+        .map((doc) => doc.data())
+        .where(
+          (data) => (data['day'] ?? '').toString().toLowerCase() == today,
+    )
+        .map((data) {
+      final className = (data['class'] ?? data['className'] ?? '').toString();
+      final section = (data['section'] ?? '').toString();
+      final period = data['period']?.toString() ?? '';
+      final start = (data['startTime'] ?? '').toString();
+      final end = (data['endTime'] ?? '').toString();
+      final timeLabel = start.isNotEmpty || end.isNotEmpty
+          ? '$start - $end'
+          : 'Period $period';
+
+      return <String, dynamic>{
+        'period': int.tryParse(period) ?? 999,
+        'time': timeLabel,
+        'subject': (data['subject'] ?? '').toString(),
+        'class': section.isEmpty || section == 'NA'
+            ? className
+            : '$className - $section',
+      };
+    })
+        .toList()
+      ..sort(
+            (a, b) => (a['period'] as int).compareTo(b['period'] as int),
+      );
+
+    if (!mounted) return;
+    setState(() {
+      _todaySchedule = schedule;
+      _todayClasses = schedule.length;
+    });
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    final shouldLogout = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Logout"),
-        content: const Text("Are you sure you want to logout?"),
+      barrierDismissible: false,
+      builder:
+          (dialogContext) => AlertDialog(
+        title: const Text('Confirm Logout'),
+        content: const Text('Are you sure you want to log out?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              if (mounted) {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  '/login',
-                      (route) => false,
-                );
-              }
-            },
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Logout"),
+            child: const Text('Logout'),
           ),
         ],
+      ),
+    );
+
+    if (shouldLogout != true || !mounted) return;
+
+    try {
+      await FirebaseAuth.instance.signOut();
+      if (!mounted) return;
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamedAndRemoveUntil('/login', (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Logout failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  /// Opens student leave requests from the Teacher Dashboard app bar.
+  void showStudentLeaveRequests() {
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.78,
+            minChildSize: 0.45,
+            maxChildSize: 0.95,
+            builder: (context, scrollController) => Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF5F6FA),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+              ),
+              child: SingleChildScrollView(
+                controller: scrollController,
+                padding: const EdgeInsets.all(16),
+                child: _buildStudentLeaveRequestsCard(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStudentLeaveRequestsCard() {
+    final teacherUid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (teacherUid == null) {
+      return const SizedBox.shrink();
+    }
+
+    final requestsQuery = FirebaseFirestore.instance
+        .collection('schools')
+        .doc(AppConfig.schoolId)
+        .collection('student_leave_requests')
+        .where('status', isEqualTo: 'pending');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.fact_check_outlined, color: Colors.deepOrange),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Student Leave Requests',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: requestsQuery.snapshots(),
+                builder: (context, snapshot) {
+                  final count = snapshot.data?.docs.length ?? 0;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                      count > 0
+                          ? Colors.orange.shade100
+                          : Colors.green.shade100,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$count Pending',
+                      style: TextStyle(
+                        color:
+                        count > 0
+                            ? Colors.deepOrange
+                            : Colors.green.shade800,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: requestsQuery.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Unable to load student leave requests. Check Firestore rules and indexes.',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                );
+              }
+
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final docs =
+              (snapshot.data?.docs ?? [])
+                  .where(
+                    (doc) =>
+                doc.data()['teacherId']?.toString() == teacherUid,
+              )
+                  .toList()
+                ..sort((a, b) {
+                  final aTime = a.data()['submittedAt'];
+                  final bTime = b.data()['submittedAt'];
+                  if (aTime is Timestamp && bTime is Timestamp) {
+                    return bTime.compareTo(aTime);
+                  }
+                  return 0;
+                });
+              if (docs.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.event_available, size: 30, color: Colors.grey),
+                      SizedBox(height: 8),
+                      Text(
+                        'No pending student leave requests',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return Column(
+                children:
+                docs.map((doc) {
+                  final data = doc.data();
+                  final studentName =
+                      data['studentName']?.toString() ?? 'Student';
+                  final className =
+                      '${data['className'] ?? ''} - ${data['section'] ?? ''}';
+                  final reason =
+                      data['reason']?.toString() ?? 'No reason given';
+                  final fromDate = data['fromDate']?.toString() ?? '';
+                  final toDate = data['toDate']?.toString() ?? '';
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    elevation: 0,
+                    color: Colors.grey.shade50,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            studentName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            className,
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text('Reason: $reason'),
+                          if (fromDate.isNotEmpty || toDate.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Leave: $fromDate${toDate.isNotEmpty ? ' to $toDate' : ''}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed:
+                                      () => _updateStudentLeaveStatus(
+                                    doc.reference,
+                                    'rejected',
+                                  ),
+                                  icon: const Icon(Icons.close, size: 16),
+                                  label: const Text('Reject'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.red,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed:
+                                      () => _updateStudentLeaveStatus(
+                                    doc.reference,
+                                    'approved',
+                                  ),
+                                  icon: const Icon(Icons.check, size: 16),
+                                  label: const Text('Approve'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.green,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _updateStudentLeaveStatus(
+      DocumentReference<Map<String, dynamic>> requestRef,
+      String status,
+      ) async {
+    try {
+      await requestRef.update({
+        'status': status,
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'reviewedBy': FirebaseAuth.instance.currentUser?.uid,
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            status == 'approved'
+                ? 'Student leave request approved.'
+                : 'Student leave request rejected.',
+          ),
+          backgroundColor: status == 'approved' ? Colors.green : Colors.orange,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update request: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _navigateToMyTimetable() {
+    final teacherUid = FirebaseAuth.instance.currentUser?.uid;
+    if (teacherUid == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TeacherMyTimetablePage(
+          schoolId: AppConfig.schoolId,
+          teacherId: teacherUid,
+        ),
+      ),
+    );
+  }
+
+  void _navigateToAttendance() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SelectClassAttendancePage(schoolId: AppConfig.schoolId),
+      ),
+    );
+  }
+
+  void _navigateToAttendanceReport() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AttendanceReportPage(schoolId: AppConfig.schoolId),
       ),
     );
   }
@@ -272,44 +692,101 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
-        child: _isLoading
+        child:
+        _isLoading
             ? const Center(child: CircularProgressIndicator())
             : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 30),
             _buildHeaderCard(today),
+            const SizedBox(height: 16),
+            _buildMyTimetableShortcut(),
             const SizedBox(height: 20),
-            _buildQuickStatsRow(),
+            _buildTodaySchedule(),
+            const SizedBox(height: 20),
+            _buildAttendanceSummaryCard(),
             const SizedBox(height: 20),
             _buildHomeworkSummaryCard(),
             const SizedBox(height: 20),
-            _buildLeaveSummaryCard(), // ✅ NEW: Leave Summary Card
+            _buildExamSummaryCard(),
             const SizedBox(height: 20),
-            _buildActionGrid(),
-            const SizedBox(height: 24),
-            _buildTodaySchedule(),
           ],
         ),
       ),
     );
   }
 
-  // ✅ NEW: Leave Summary Card
-  Widget _buildLeaveSummaryCard() {
+  Widget _buildMyTimetableShortcut() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: _navigateToMyTimetable,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.cyan.shade100),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.cyan.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.calendar_month_rounded,
+                  color: Colors.cyan,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'My Timetable',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'View all periods assigned by the admin',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.cyan),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Attendance-related actions are grouped in one place.
+  Widget _buildAttendanceSummaryCard() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.orange, Colors.deepOrange],
+          colors: [Colors.blue, Colors.indigo],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: Colors.orange.withOpacity(0.3),
+            color: Colors.blue.withOpacity(0.25),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -327,7 +804,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.event_note,
+                  Icons.fact_check,
                   color: Colors.white,
                   size: 24,
                 ),
@@ -335,7 +812,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               const SizedBox(width: 12),
               const Expanded(
                 child: Text(
-                  "Leave Management",
+                  'Attendance Management',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -343,54 +820,42 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   ),
                 ),
               ),
-              if (_pendingLeaveRequests > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    "${_pendingLeaveRequests} Pending",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Student Attendance',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: _leaveStat(
-                  Icons.add,
-                  "Apply Leave",
-                  Colors.white,
-                  _navigateToLeaveApplication,
+                child: _attendanceAction(
+                  Icons.how_to_reg,
+                  'Mark Attendance',
+                  _navigateToAttendance,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _leaveStat(
-                  Icons.history,
-                  "View History",
-                  Colors.white,
-                  _navigateToLeaveHistory,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _leaveStat(
-                  Icons.pending_actions,
-                  "Status",
-                  Colors.white,
-                  _navigateToLeaveHistory,
+                child: _attendanceAction(
+                  Icons.bar_chart,
+                  'Attendance Reports',
+                  _navigateToAttendanceReport,
                 ),
               ),
             ],
@@ -400,28 +865,28 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  Widget _leaveStat(
-      IconData icon,
-      String label,
-      Color color,
-      VoidCallback onTap,
-      ) {
-    return GestureDetector(
+  Widget _attendanceAction(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withOpacity(0.16),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 4),
+            Icon(icon, color: Colors.white, size: 24),
+            const SizedBox(height: 6),
             Text(
               label,
-              style: const TextStyle(color: Colors.white, fontSize: 10),
               textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -563,6 +1028,151 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
+  // Exam-related actions are grouped in one place.
+  Widget _buildExamSummaryCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Colors.indigo, Colors.blue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.blue.withOpacity(0.25),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.school, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Exam Management',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Manage Exams',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _examAction(Icons.calendar_month, 'Exam Schedule', () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TeacherExamSchedulePage(),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _examAction(
+                  Icons.assignment_turned_in,
+                  'Upload Marks',
+                      () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TeacherUploadMarksPage(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: _examAction(
+              Icons.description_outlined,
+              'Create Report Cards',
+                  () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TeacherReportCardPage(
+                      assignedClasses: _assignedClasses,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _examAction(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.16),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: Colors.white, size: 24),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeaderCard(String today) {
     return Container(
       width: double.infinity,
@@ -596,7 +1206,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       "Welcome, ${_teacherName ?? 'Teacher'}",
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -604,185 +1214,127 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     const SizedBox(height: 6),
                     Text(
                       today,
-                      style: const TextStyle(color: Colors.white70),
+                      style: const TextStyle(color: Colors.white70, fontSize: 16),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.white),
-                  onPressed: () => _logout(context),
-                  tooltip: "Logout",
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 20,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceAround,
-            children: [
-              _headerStat(
-                Icons.class_,
-                "Today's Classes",
-                _todayClasses.toString(),
-              ),
-              _headerStat(
-                Icons.people,
-                "My Students",
-                _totalStudents.toString(),
-              ),
-              _headerStat(
-                Icons.assignment,
-                "Classes",
-                _assignedClasses.length.toString(),
-              ),
-              // ✅ NEW: Pending Leave Stat
-              _headerStat(
-                Icons.event_note,
-                "Leave Requests",
-                _pendingLeaveRequests.toString(),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Four columns on wider layouts; two columns on compact phones.
+              final compact = constraints.maxWidth < 480;
+              final columns = compact ? 2 : 4;
+              final spacing = compact ? 16.0 : 20.0;
+              final itemWidth =
+                  (constraints.maxWidth - (spacing * (columns - 1))) /
+                      columns;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: compact ? 12 : 14,
+                alignment: WrapAlignment.start,
+                children: [
+                  SizedBox(
+                    width: itemWidth,
+                    child: _headerStat(
+                      Icons.class_,
+                      "Today's Classes",
+                      _todayClasses.toString(),
+                      compact: compact,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _headerStat(
+                      Icons.people,
+                      "My Students",
+                      _totalStudents.toString(),
+                      compact: compact,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _headerStat(
+                      Icons.assignment,
+                      "Classes",
+                      _assignedClasses.length.toString(),
+                      compact: compact,
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _headerStat(
+                      Icons.event_note,
+                      "Leave Requests",
+                      _pendingLeaveRequests.toString(),
+                      compact: compact,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _headerStat(IconData icon, String label, String value) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: Colors.white, size: 18),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 10),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickStatsRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _quickStat(Icons.check_circle, "Attendance", Colors.green, () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => SelectClassAttendancePage(
-                  schoolId: AppConfig.schoolId,
-                ),
-              ),
-            );
-          }),
-          const SizedBox(width: 12),
-          _quickStat(Icons.bar_chart, "Reports", Colors.indigo, () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AttendanceReportPage(
-                  schoolId: AppConfig.schoolId,
-                ),
-              ),
-            );
-          }),
-          const SizedBox(width: 12),
-          _quickStat(Icons.calendar_month, "Exam Schedule", Colors.purple, () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const TeacherExamSchedulePage(),
-              ),
-            );
-          }),
-          const SizedBox(width: 12),
-          _quickStat(Icons.notifications, "Notices", Colors.orange, () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TeacherNoticeViewPage()),
-            );
-          }),
-          const SizedBox(width: 12),
-          _quickStat(
-            Icons.assignment,
-            "Homework",
-            Colors.deepPurple,
-            _navigateToHomeworkDashboard,
-          ),
-          // ✅ NEW: Leave Quick Stat
-          const SizedBox(width: 12),
-          _quickStat(
-            Icons.event_note,
-            "Leave",
-            Colors.orange,
-            _navigateToLeaveApplication,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _quickStat(
+  Widget _headerStat(
       IconData icon,
       String label,
-      Color color,
-      VoidCallback onTap,
-      ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 70,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
+      String value, {
+        bool compact = false,
+      }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          padding: EdgeInsets.all(compact ? 14 : 16),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: compact ? 27 : 30,
+          ),
         ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
-              textAlign: TextAlign.center,
+        SizedBox(height: compact ? 7 : 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: compact ? 26 : 29,
+              fontWeight: FontWeight.bold,
             ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 5),
+        SizedBox(
+          width: double.infinity,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            softWrap: true,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: compact ? 14 : 15,
+              height: 1.25,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -803,9 +1355,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => SelectClassAttendancePage(
-                  schoolId: AppConfig.schoolId,
-                ),
+                builder:
+                    (_) =>
+                    SelectClassAttendancePage(schoolId: AppConfig.schoolId),
               ),
             );
           },
@@ -818,9 +1370,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => AttendanceReportPage(
-                  schoolId: AppConfig.schoolId,
-                ),
+                builder:
+                    (_) => AttendanceReportPage(schoolId: AppConfig.schoolId),
               ),
             );
           },
@@ -838,17 +1389,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           onTap: _navigateToHomeworkDashboard,
         ),
         _ActionCard(
-          title: "Upload Marks",
-          icon: Icons.assignment_turned_in,
-          color: Colors.teal,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TeacherUploadMarksPage()),
-            );
-          },
-        ),
-        _ActionCard(
           title: "View Notices",
           icon: Icons.notifications_active,
           color: Colors.orange,
@@ -856,19 +1396,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const TeacherNoticeViewPage()),
-            );
-          },
-        ),
-        _ActionCard(
-          title: "Exam Schedule",
-          icon: Icons.calendar_month,
-          color: Colors.deepPurple,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const TeacherExamSchedulePage(),
-              ),
             );
           },
         ),
@@ -911,9 +1438,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         else
           ..._todaySchedule.map(
                 (classItem) => _scheduleTile(
-              classItem['time'],
-              classItem['subject'],
-              classItem['class'],
+              classItem['time']?.toString() ?? '',
+              classItem['subject']?.toString() ?? '',
+              classItem['class']?.toString() ?? '',
             ),
           ),
       ],
@@ -1012,3 +1539,195 @@ class _ActionCard extends StatelessWidget {
     );
   }
 }
+
+
+/// Displays all timetable periods assigned to the signed-in teacher by the admin.
+class TeacherMyTimetablePage extends StatelessWidget {
+  final String schoolId;
+  final String teacherId;
+
+  const TeacherMyTimetablePage({
+    super.key,
+    required this.schoolId,
+    required this.teacherId,
+  });
+
+  static const List<String> _days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final entriesStream = FirebaseFirestore.instance
+        .collection('schools')
+        .doc(schoolId)
+        .collection('teacher_timetable')
+        .doc(teacherId)
+        .collection('entries')
+        .snapshots();
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6FA),
+      appBar: AppBar(
+        title: const Text(
+          'My Timetable',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.cyan,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: entriesStream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Unable to load your timetable. Please check your connection or contact the administrator.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final docs = snapshot.data?.docs ?? [];
+          final entries = docs.map((doc) => doc.data()).toList()
+            ..sort((a, b) {
+              final dayA = _days.indexOf(
+                (a['day'] ?? '').toString().trim().toLowerCase().replaceFirstMapped(
+                  RegExp(r'^[a-z]'),
+                      (m) => m[0]!.toUpperCase(),
+                ),
+              );
+              final dayB = _days.indexOf(
+                (b['day'] ?? '').toString().trim().toLowerCase().replaceFirstMapped(
+                  RegExp(r'^[a-z]'),
+                      (m) => m[0]!.toUpperCase(),
+                ),
+              );
+              if (dayA != dayB) return dayA.compareTo(dayB);
+              final periodA = int.tryParse('${a['period']}') ?? 999;
+              final periodB = int.tryParse('${b['period']}') ?? 999;
+              return periodA.compareTo(periodB);
+            });
+
+          if (entries.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.event_busy, size: 56, color: Colors.grey),
+                    SizedBox(height: 12),
+                    Text(
+                      'No timetable assigned yet',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Your assigned periods will appear here.',
+                      style: TextStyle(color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final grouped = <String, List<Map<String, dynamic>>>{};
+          for (final day in _days) {
+            final dayEntries = entries.where(
+                  (entry) =>
+              (entry['day'] ?? '').toString().toLowerCase() ==
+                  day.toLowerCase(),
+            ).toList();
+            if (dayEntries.isNotEmpty) grouped[day] = dayEntries;
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final day in _days)
+                if (grouped.containsKey(day)) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 10),
+                    child: Text(
+                      day,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  for (final entry in grouped[day]!)
+                    _buildPeriodCard(entry),
+                  const SizedBox(height: 10),
+                ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildPeriodCard(Map<String, dynamic> entry) {
+    final period = entry['period']?.toString() ?? '-';
+    final start = entry['startTime']?.toString() ?? '';
+    final end = entry['endTime']?.toString() ?? '';
+    final time = start.isNotEmpty || end.isNotEmpty
+        ? '$start - $end'
+        : 'Period $period';
+    final className = (entry['class'] ?? entry['className'] ?? '').toString();
+    final section = (entry['section'] ?? '').toString();
+    final classLabel = section.isEmpty || section == 'NA'
+        ? className
+        : '$className - $section';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: Colors.cyan.shade50,
+          child: Text(
+            period,
+            style: const TextStyle(
+              color: Colors.cyan,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        title: Text(
+          (entry['subject'] ?? 'Subject').toString(),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text('$classLabel\n$time'),
+        ),
+        isThreeLine: true,
+        trailing: const Icon(Icons.schedule, color: Colors.cyan),
+      ),
+    );
+  }
+}
+

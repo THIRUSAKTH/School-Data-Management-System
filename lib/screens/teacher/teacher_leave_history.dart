@@ -17,7 +17,23 @@ class TeacherLeaveHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF5F7FB),
+        appBar: AppBar(
+          backgroundColor: AppConfig.primaryColor,
+          foregroundColor: Colors.white,
+          title: const Text('My Leaves'),
+        ),
+        body: const Center(
+          child: Text('Please sign in to view your leave requests.'),
+        ),
+      );
+    }
+
+    final uid = user.uid;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
@@ -39,19 +55,77 @@ class TeacherLeaveHistory extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<QuerySnapshot>(
+        // Avoid orderBy here: older leave documents may not contain createdAt,
+        // and the teacherId + createdAt query may require a composite index.
+        // Sort the returned documents locally instead.
         stream: _leaveCol
             .where('teacherId', isEqualTo: uid)
-            .orderBy('createdAt', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: AppConfig.primaryColor));
           }
 
-          final docs     = snapshot.data?.docs ?? [];
-          final pending  = docs.where((d) => d['status'] == 'pending').length;
-          final approved = docs.where((d) => d['status'] == 'approved').length;
-          final rejected = docs.where((d) => d['status'] == 'rejected').length;
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_rounded,
+                        size: 48, color: Colors.redAccent),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Unable to load leave requests',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF2D3748),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF718096),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final docs = List<QueryDocumentSnapshot>.from(
+            snapshot.data?.docs ?? const [],
+          );
+
+          DateTime sortDate(QueryDocumentSnapshot doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            final value = data['createdAt'] ?? data['appliedAt'];
+            if (value is Timestamp) return value.toDate();
+            if (value is String) {
+              return DateTime.tryParse(value) ?? DateTime(2000);
+            }
+            return DateTime(2000);
+          }
+
+          docs.sort((a, b) => sortDate(b).compareTo(sortDate(a)));
+
+          String statusOf(QueryDocumentSnapshot doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return (data['status'] ?? 'pending')
+                .toString()
+                .trim()
+                .toLowerCase();
+          }
+
+          final pending = docs.where((d) => statusOf(d) == 'pending').length;
+          final approved = docs.where((d) => statusOf(d) == 'approved').length;
+          final rejected = docs.where((d) => statusOf(d) == 'rejected').length;
 
           return Column(
             children: [
@@ -74,7 +148,7 @@ class TeacherLeaveHistory extends StatelessWidget {
 
               // ── Leave balance strip
               _LeaveBalanceStrip(
-                approvedDocs: docs.where((d) => d['status'] == 'approved').toList(),
+                approvedDocs: docs.where((d) => statusOf(d) == 'approved').toList(),
               ),
 
               // ── History list
@@ -153,8 +227,16 @@ class _LeaveBalanceStrip extends StatelessWidget {
   const _LeaveBalanceStrip({required this.approvedDocs});
 
   int _used(String type) => approvedDocs
-      .where((d) => d['leaveType'] == type)
-      .fold(0, (sum, d) => sum + ((d['days'] as int?) ?? 1));
+      .where((d) {
+    final data = d.data() as Map<String, dynamic>;
+    return data['leaveType'] == type;
+  })
+      .fold(0, (sum, d) {
+    final data = d.data() as Map<String, dynamic>;
+    final rawDays = data['days'];
+    final days = rawDays is num ? rawDays.toInt() : 1;
+    return sum + days;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +359,8 @@ class _LeaveCard extends StatelessWidget {
     final from      = _parseDate(data['fromDate']);
     final to        = _parseDate(data['toDate']);
     final applied   = _parseDate(data['appliedAt']);
-    final days      = data['days'] ?? 1;
+    final rawDays = data['days'];
+    final days = rawDays is num ? rawDays.toInt() : 1;
     final leaveType = data['leaveType'] ?? '';
     final reason    = data['reason'] ?? '';
     final status    = data['status'] ?? 'pending';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'class_management_page.dart';
 
 class CreateClassPage extends StatefulWidget {
   final String schoolId;
@@ -19,6 +20,8 @@ class _CreateClassPageState extends State<CreateClassPage> {
   String? _selectedClassTeacher;
   bool _isLoading = false;
   bool _isDuplicate = false;
+  bool _sectionNotApplicable = false;
+  String? _selectedNameFormat;
 
   List<String> _existingClasses = [];
 
@@ -50,9 +53,88 @@ class _CreateClassPageState extends State<CreateClassPage> {
     }
   }
 
+  // Pre-primary classes do not use the standard class-name format selector.
+  bool get _isEarlyYearsClass {
+    final normalized = _classController.text
+        .trim()
+        .toUpperCase()
+        .replaceAll(RegExp(r'[-\\s]+'), ' ');
+    return const {'PRE KG', 'LKG', 'UKG'}.contains(normalized);
+  }
+
+  String? get _classNameFormatError {
+    final name = _classController.text.trim();
+
+    if (name.isEmpty || _isEarlyYearsClass) return null;
+    if (_selectedNameFormat == null) {
+      return 'Please select a class name format.';
+    }
+
+    final patterns = <String, RegExp>{
+      'Grade 10': RegExp(r'^Grade\s+\d{1,2}$'),
+      'Class 10': RegExp(r'^Class\s+\d{1,2}$'),
+      '10': RegExp(r'^\d{1,2}$'),
+      '10th Std': RegExp(
+        r'^\d{1,2}(st|nd|rd|th)\s+Std$',
+      ),
+      'Class X': RegExp(r'^Class\s+[IVXLCDM]+$'),
+    };
+
+    if (_selectedNameFormat == 'Other') return null;
+
+    final pattern = patterns[_selectedNameFormat];
+    if (pattern == null || !pattern.hasMatch(name)) {
+      return 'Enter the class name in the selected format: '
+          '$_selectedNameFormat (example: ${_formatExample(_selectedNameFormat!)}).';
+    }
+
+    if (_selectedNameFormat == '10th Std') {
+      final match = RegExp(r'^(\d{1,2})(st|nd|rd|th)\s+Std$')
+          .firstMatch(name);
+      if (match != null) {
+        final number = int.parse(match.group(1)!);
+        final suffix = match.group(2)!;
+        final expectedSuffix = number % 100 >= 11 && number % 100 <= 13
+            ? 'th'
+            : number % 10 == 1
+            ? 'st'
+            : number % 10 == 2
+            ? 'nd'
+            : number % 10 == 3
+            ? 'rd'
+            : 'th';
+        if (suffix != expectedSuffix) {
+          return 'Use the correct ordinal format (example: '
+              '${_formatExample(_selectedNameFormat!)}).';
+        }
+      }
+    }
+
+    return null;
+  }
+
+  String _formatExample(String format) {
+    switch (format) {
+      case 'Grade 10':
+        return 'Grade 10';
+      case 'Class 10':
+        return 'Class 10';
+      case '10':
+        return '10';
+      case '10th Std':
+        return '10th Std';
+      case 'Class X':
+        return 'Class X';
+      default:
+        return 'your custom class name';
+    }
+  }
+
   void _checkDuplicate() {
     final className = _classController.text.trim();
-    final section = _sectionController.text.trim().toUpperCase();
+    final section = _sectionNotApplicable
+        ? 'NA'
+        : _sectionController.text.trim().toUpperCase();
 
     if (className.isNotEmpty && section.isNotEmpty) {
       final classId = "${className}_$section";
@@ -68,7 +150,9 @@ class _CreateClassPageState extends State<CreateClassPage> {
 
   Future<void> _createClass() async {
     final className = _classController.text.trim();
-    final section = _sectionController.text.trim().toUpperCase();
+    final section = _sectionNotApplicable
+        ? 'NA'
+        : _sectionController.text.trim().toUpperCase();
     final roomNo = _roomNoController.text.trim();
 
     // Validation
@@ -77,8 +161,20 @@ class _CreateClassPageState extends State<CreateClassPage> {
       return;
     }
 
+    if (!_isEarlyYearsClass && _selectedNameFormat == null) {
+      _showError("Please select a class name format");
+      return;
+    }
+
+    final formatError = _classNameFormatError;
+    if (formatError != null) {
+      setState(() {});
+      _showError(formatError);
+      return;
+    }
+
     if (section.isEmpty) {
-      _showError("Please enter section");
+      _showError("Please enter section or choose Not Applicable");
       return;
     }
 
@@ -132,11 +228,14 @@ class _CreateClassPageState extends State<CreateClassPage> {
         }
       }
 
-      // Clear form
+      // Clear the class details after success, but preserve the user's
+      // Not Applicable choice. This checkbox changes only when the user
+      // manually taps it.
       _classController.clear();
-      _sectionController.clear();
       _roomNoController.clear();
+
       setState(() {
+        _sectionController.text = _sectionNotApplicable ? 'NA' : '';
         _selectedClassTeacher = null;
         _isDuplicate = false;
       });
@@ -151,12 +250,16 @@ class _CreateClassPageState extends State<CreateClassPage> {
             backgroundColor: Colors.green,
           ),
         );
-        Navigator.pop(context);
+        // Stay on the Create Class page so another class can be added.
       }
     } catch (e) {
-      _showError("Error creating class: $e");
+      if (mounted) {
+        _showError("Error creating class: $e");
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -171,8 +274,10 @@ class _CreateClassPageState extends State<CreateClassPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isValid = _classController.text.isNotEmpty &&
-        _sectionController.text.isNotEmpty &&
+    final isValid = _classController.text.trim().isNotEmpty &&
+        (_isEarlyYearsClass || _selectedNameFormat != null) &&
+        _classNameFormatError == null &&
+        (_sectionNotApplicable || _sectionController.text.trim().isNotEmpty) &&
         !_isDuplicate;
 
     return Scaffold(
@@ -186,6 +291,19 @@ class _CreateClassPageState extends State<CreateClassPage> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.list_alt_rounded),
+            tooltip: 'All Classes / Class Management',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (context) =>
+                      ClassManagementPage(schoolId: widget.schoolId),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadExistingClasses,
@@ -299,13 +417,61 @@ class _CreateClassPageState extends State<CreateClassPage> {
           ),
           const SizedBox(height: 16),
 
+          // Pre KG, LKG and UKG do not require a class-name format.
+          if (!_isEarlyYearsClass) ...[
+            // Class Name Format Selector
+            DropdownButtonFormField<String>(
+              value: _selectedNameFormat,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Class Name Format *',
+                helperText: 'Choose one format and use it consistently.',
+                prefixIcon: const Icon(
+                  Icons.rule,
+                  color: Colors.deepPurple,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Colors.deepPurple,
+                    width: 2,
+                  ),
+                ),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'Grade 10', child: Text('Grade 10')),
+                DropdownMenuItem(value: 'Class 10', child: Text('Class 10')),
+                DropdownMenuItem(value: '10', child: Text('10')),
+                DropdownMenuItem(value: '10th Std', child: Text('10th Std')),
+                DropdownMenuItem(value: 'Class X', child: Text('Class X')),
+                DropdownMenuItem(value: 'Other', child: Text('Other (Custom name)')),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedNameFormat = value;
+                });
+                _checkDuplicate();
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // Class Name Field
           TextField(
             controller: _classController,
             onChanged: (_) => _checkDuplicate(),
             decoration: InputDecoration(
               labelText: "Class Name *",
-              hintText: "e.g., 10, Grade 10, Class 10",
+              hintText: _isEarlyYearsClass
+                  ? "Enter Pre KG, LKG or UKG"
+                  : "Enter a name matching the selected format",
               prefixIcon: const Icon(Icons.class_, color: Colors.deepPurple),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -318,7 +484,9 @@ class _CreateClassPageState extends State<CreateClassPage> {
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
               ),
-              errorText: _isDuplicate ? "Class already exists" : null,
+              errorText: _isDuplicate
+                  ? "Class already exists"
+                  : _classNameFormatError,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
@@ -327,10 +495,11 @@ class _CreateClassPageState extends State<CreateClassPage> {
           // Section Field
           TextField(
             controller: _sectionController,
+            enabled: !_sectionNotApplicable,
             onChanged: (_) => _checkDuplicate(),
             decoration: InputDecoration(
               labelText: "Section *",
-              hintText: "e.g., A, B, C",
+              hintText: "e.g., A, B, C (or choose NA below)",
               prefixIcon: const Icon(Icons.group, color: Colors.deepPurple),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -345,6 +514,32 @@ class _CreateClassPageState extends State<CreateClassPage> {
               ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
+          ),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _sectionNotApplicable,
+            activeColor: Colors.deepPurple,
+            title: const Text(
+              'Not Applicable (NA)',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text(
+              'Choose this if the class does not use sections.',
+              style: TextStyle(fontSize: 11),
+            ),
+            onChanged: (value) {
+              setState(() {
+                _sectionNotApplicable = value ?? false;
+                if (_sectionNotApplicable) {
+                  _sectionController.text = 'NA';
+                } else {
+                  _sectionController.clear();
+                }
+              });
+              _checkDuplicate();
+            },
           ),
           const SizedBox(height: 16),
 
@@ -405,7 +600,7 @@ class _CreateClassPageState extends State<CreateClassPage> {
                           style: TextStyle(fontSize: 11, color: Colors.grey),
                         ),
                         Text(
-                          "${_classController.text}_${_sectionController.text.toUpperCase()}",
+                          "${_classController.text.trim()}_${_sectionNotApplicable ? 'NA' : _sectionController.text.trim().toUpperCase()}",
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,

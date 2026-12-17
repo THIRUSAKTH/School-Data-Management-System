@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -30,7 +31,7 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _loadNotices();
     _cleanupTimer = Timer.periodic(const Duration(hours: 1), (timer) {
       _cleanupExpiredNotices();
@@ -48,12 +49,12 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
     try {
       final now = DateTime.now();
       final noticesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('notices')
-              .where('isActive', isEqualTo: true)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('notices')
+          .where('isActive', isEqualTo: true)
+          .get();
 
       final batch = FirebaseFirestore.instance.batch();
       int deleteCount = 0;
@@ -81,31 +82,31 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text(
-              "Delete Notice",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            content: Text(
-              "Are you sure you want to delete '$title'?\nThis action cannot be undone.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("Delete"),
-              ),
-            ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: const Text(
+          "Delete Notice",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          "Are you sure you want to delete '$title'?\nThis action cannot be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
           ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
     );
 
     if (confirmed != true) return;
@@ -144,12 +145,12 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
 
     try {
       final noticesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('notices')
-              .where('isActive', isEqualTo: true)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('notices')
+          .where('isActive', isEqualTo: true)
+          .get();
 
       final now = DateTime.now();
       List<Map<String, dynamic>> validNotices = [];
@@ -218,15 +219,15 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
         barrierDismissible: false,
         builder:
             (context) => const AlertDialog(
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Opening file...'),
-                ],
-              ),
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Opening file...'),
+            ],
+          ),
+        ),
       );
 
       final response = await http.get(Uri.parse(url));
@@ -269,15 +270,15 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
         barrierDismissible: false,
         builder:
             (context) => const AlertDialog(
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Downloading...'),
-                ],
-              ),
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Downloading...'),
+            ],
+          ),
+        ),
       );
 
       final response = await http.get(Uri.parse(url));
@@ -325,15 +326,15 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
         barrierDismissible: false,
         builder:
             (context) => const AlertDialog(
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Preparing file...'),
-                ],
-              ),
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Preparing file...'),
+            ],
+          ),
+        ),
       );
 
       final response = await http.get(Uri.parse(url));
@@ -440,6 +441,7 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
           tabs: const [
             Tab(icon: Icon(Icons.announcement), text: "All Notices"),
             Tab(icon: Icon(Icons.push_pin), text: "Pinned"),
+            Tab(icon: Icon(Icons.notifications_active), text: "Leave Alerts"),
           ],
         ),
         actions: [
@@ -451,26 +453,324 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
         ],
       ),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildNoticeList(allNotices: true),
-                  _buildNoticeList(allNotices: false),
-                ],
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : TabBarView(
+        controller: _tabController,
+        children: [
+          _buildNoticeList(allNotices: true),
+          _buildNoticeList(allNotices: false),
+          _buildLeaveNotifications(),
+        ],
+      ),
+    );
+  }
+
+
+  DateTime? _notificationDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
+
+  Widget _buildLeaveNotifications() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Center(child: Text('Please sign in to view notifications.'));
+    }
+
+    final schoolRef = FirebaseFirestore.instance
+        .collection('schools')
+        .doc(AppConfig.schoolId);
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: schoolRef
+          .collection('student_leave_requests')
+          .where('teacherId', isEqualTo: user.uid)
+          .snapshots(),
+      builder: (context, studentSnapshot) {
+        if (studentSnapshot.hasError) {
+          return Center(
+            child: Text('Unable to load student leave alerts: ${studentSnapshot.error}'),
+          );
+        }
+        if (studentSnapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: schoolRef
+              .collection('leave_requests')
+              .where('teacherId', isEqualTo: user.uid)
+              .snapshots(),
+          builder: (context, teacherSnapshot) {
+            if (teacherSnapshot.hasError) {
+              return Center(
+                child: Text('Unable to load teacher leave updates: ${teacherSnapshot.error}'),
+              );
+            }
+            if (teacherSnapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final alerts = <Map<String, dynamic>>[];
+
+            for (final doc in studentSnapshot.data!.docs) {
+              final data = doc.data();
+              final submittedAt = _notificationDate(
+                data['submittedAt'] ?? data['createdAt'],
+              );
+              alerts.add({
+                'id': doc.id,
+                'kind': 'student',
+                'title': 'Student Leave Application',
+                'name': data['studentName'] ?? 'Student',
+                'subtitle':
+                '${data['className'] ?? ''} ${data['section'] ?? ''}'.trim(),
+                'status': (data['status'] ?? 'pending').toString().toLowerCase(),
+                'reason': data['reason'] ?? 'No reason provided',
+                'fromDate': data['fromDate'],
+                'toDate': data['toDate'],
+                'date': submittedAt,
+              });
+            }
+
+            for (final doc in teacherSnapshot.data!.docs) {
+              final data = doc.data();
+              final status = (data['status'] ?? '').toString().toLowerCase();
+              // Only show a teacher's leave after the admin makes a decision.
+              if (status != 'approved' && status != 'rejected') continue;
+
+              alerts.add({
+                'id': doc.id,
+                'kind': 'teacher',
+                'title': status == 'approved'
+                    ? 'Your Leave Was Approved'
+                    : 'Your Leave Was Rejected',
+                'name': data['teacherName'] ?? 'You',
+                'subtitle': data['leaveType'] ?? 'Teacher Leave',
+                'status': status,
+                'reason': data['reason'] ?? 'No reason provided',
+                'fromDate': data['fromDate'],
+                'toDate': data['toDate'],
+                'date': _notificationDate(
+                  data['updatedAt'] ?? data['reviewedAt'] ??
+                      data['appliedAt'] ?? data['createdAt'],
+                ),
+                'adminRemarks': data['adminRemarks'] ??
+                    data['remarks'] ?? data['reviewRemarks'] ?? '',
+              });
+            }
+
+            alerts.sort((a, b) {
+              final aDate = a['date'] as DateTime?;
+              final bDate = b['date'] as DateTime?;
+              if (aDate == null && bDate == null) return 0;
+              if (aDate == null) return 1;
+              if (bDate == null) return -1;
+              return bDate.compareTo(aDate);
+            });
+
+            if (alerts.isEmpty) {
+              return RefreshIndicator(
+                onRefresh: () async {
+                  // Firestore snapshots refresh automatically; this allows pull-to-refresh UI.
+                  await Future<void>.delayed(const Duration(milliseconds: 250));
+                },
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(height: 120),
+                    Icon(Icons.notifications_none, size: 64, color: Colors.grey),
+                    SizedBox(height: 12),
+                    Center(
+                      child: Text(
+                        'No leave notifications yet',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Center(
+                      child: Text(
+                        'Student applications and your leave decisions will appear here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return RefreshIndicator(
+              onRefresh: () async {
+                await Future<void>.delayed(const Duration(milliseconds: 250));
+              },
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(12),
+                itemCount: alerts.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) =>
+                    _buildLeaveAlertCard(alerts[index]),
               ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLeaveAlertCard(Map<String, dynamic> alert) {
+    final isStudent = alert['kind'] == 'student';
+    final status = (alert['status'] ?? 'pending').toString();
+    final isApproved = status == 'approved';
+    final isRejected = status == 'rejected';
+    final statusColor = isApproved
+        ? Colors.green
+        : isRejected
+        ? Colors.red
+        : Colors.orange;
+    final date = alert['date'] as DateTime?;
+
+    String dateText(dynamic value) {
+      final parsed = _notificationDate(value);
+      return parsed == null ? '—' : DateFormat('dd MMM yyyy').format(parsed);
+    }
+
+    return Card(
+      elevation: 1,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          final remarks = (alert['adminRemarks'] ?? '').toString();
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: Text(alert['title'] ?? 'Leave Notification'),
+              content: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Name: ${alert['name'] ?? '—'}'),
+                    if ((alert['subtitle'] ?? '').toString().isNotEmpty)
+                      Text('${isStudent ? 'Class' : 'Leave type'}: ${alert['subtitle']}'),
+                    Text('Status: ${status.toUpperCase()}'),
+                    Text('From: ${dateText(alert['fromDate'])}'),
+                    Text('To: ${dateText(alert['toDate'])}'),
+                    const SizedBox(height: 10),
+                    const Text('Reason', style: TextStyle(fontWeight: FontWeight.bold)),
+                    Text('${alert['reason'] ?? 'No reason provided'}'),
+                    if (remarks.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('Admin Remarks', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(remarks),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isStudent ? Icons.school_outlined : Icons.person_outline,
+                  color: statusColor,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      alert['title'] ?? 'Leave Notification',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isStudent
+                          ? '${alert['name']} • ${alert['subtitle']}'
+                          : '${alert['subtitle']}',
+                      style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${dateText(alert['fromDate'])} - ${dateText(alert['toDate'])}',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                    if (date != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        DateFormat('dd MMM yyyy, hh:mm a').format(date),
+                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildNoticeList({required bool allNotices}) {
     var filteredNotices =
-        _notices.where((notice) {
-          if (!allNotices) return notice['isPinned'] == true;
-          if (_selectedFilter != "All")
-            return notice['priority'] == _selectedFilter;
-          return true;
-        }).toList();
+    _notices.where((notice) {
+      if (!allNotices) return notice['isPinned'] == true;
+      if (_selectedFilter != "All")
+        return notice['priority'] == _selectedFilter;
+      return true;
+    }).toList();
 
     if (filteredNotices.isEmpty) {
       return Center(
@@ -593,8 +893,8 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
                               priority == 'Urgent'
                                   ? Icons.warning
                                   : (priority == 'Important'
-                                      ? Icons.priority_high
-                                      : Icons.info),
+                                  ? Icons.priority_high
+                                  : Icons.info),
                               size: 14,
                               color: getPriorityColor(),
                             ),
@@ -720,9 +1020,9 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
                     notice['description'],
                     style: TextStyle(
                       color:
-                          isExpired
-                              ? Colors.grey.shade400
-                              : Colors.grey.shade700,
+                      isExpired
+                          ? Colors.grey.shade400
+                          : Colors.grey.shade700,
                       fontSize: 13,
                       height: 1.4,
                     ),
@@ -755,8 +1055,8 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
                       Text(
                         createdAt != null
                             ? DateFormat(
-                              'dd MMM yyyy',
-                            ).format(createdAt.toDate())
+                          'dd MMM yyyy',
+                        ).format(createdAt.toDate())
                             : 'Unknown date',
                         style: TextStyle(
                           fontSize: 11,
@@ -778,9 +1078,9 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
                           style: TextStyle(
                             fontSize: 10,
                             color:
-                                isExpired
-                                    ? Colors.red.shade400
-                                    : Colors.grey.shade500,
+                            isExpired
+                                ? Colors.red.shade400
+                                : Colors.grey.shade500,
                           ),
                         ),
                       ],
@@ -846,185 +1146,185 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
       ),
       builder:
           (context) => DraggableScrollableSheet(
-            initialChildSize: 0.9,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            expand: false,
-            builder:
-                (context, scrollController) => SingleChildScrollView(
-                  controller: scrollController,
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder:
+            (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
                   child: Container(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: getPriorityColor().withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                priority.toUpperCase(),
-                                style: TextStyle(
-                                  color: getPriorityColor(),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            if (isPinned)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.deepPurple.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  "PINNED",
-                                  style: TextStyle(
-                                    color: Colors.deepPurple,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.person_outline,
-                              size: 14,
-                              color: Colors.grey.shade500,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              "By: $createdBy",
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade500,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Icon(
-                              Icons.calendar_today,
-                              size: 14,
-                              color: Colors.grey.shade500,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              createdAt != null
-                                  ? DateFormat(
-                                    'dd MMM yyyy, hh:mm a',
-                                  ).format(createdAt.toDate())
-                                  : 'Unknown date',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade500,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.visibility,
-                              size: 14,
-                              color: Colors.grey.shade500,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              "$viewCount views",
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade500,
-                              ),
-                            ),
-                            if (expiryDate != null) ...[
-                              const SizedBox(width: 16),
-                              Icon(
-                                Icons.timer_outlined,
-                                size: 14,
-                                color: Colors.grey.shade500,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                "Expires: ${DateFormat('dd MMM yyyy').format(expiryDate.toDate())}",
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade500,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const Divider(height: 32),
-                        Text(
-                          description,
-                          style: const TextStyle(fontSize: 16, height: 1.5),
-                        ),
-                        if (attachments.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          const Text(
-                            "Attachments:",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ...attachments.map(
-                            (attachment) => _buildAttachmentTile(attachment),
-                          ),
-                        ],
-                        const SizedBox(height: 30),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.deepPurple,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            child: const Text("Close"),
-                          ),
-                        ),
-                      ],
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: getPriorityColor().withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        priority.toUpperCase(),
+                        style: TextStyle(
+                          color: getPriorityColor(),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (isPinned)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.deepPurple.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          "PINNED",
+                          style: TextStyle(
+                            color: Colors.deepPurple,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.person_outline,
+                      size: 14,
+                      color: Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      "By: $createdBy",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.calendar_today,
+                      size: 14,
+                      color: Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      createdAt != null
+                          ? DateFormat(
+                        'dd MMM yyyy, hh:mm a',
+                      ).format(createdAt.toDate())
+                          : 'Unknown date',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.visibility,
+                      size: 14,
+                      color: Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      "$viewCount views",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                    if (expiryDate != null) ...[
+                      const SizedBox(width: 16),
+                      Icon(
+                        Icons.timer_outlined,
+                        size: 14,
+                        color: Colors.grey.shade500,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Expires: ${DateFormat('dd MMM yyyy').format(expiryDate.toDate())}",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const Divider(height: 32),
+                Text(
+                  description,
+                  style: const TextStyle(fontSize: 16, height: 1.5),
+                ),
+                if (attachments.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const Text(
+                    "Attachments:",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...attachments.map(
+                        (attachment) => _buildAttachmentTile(attachment),
+                  ),
+                ],
+                const SizedBox(height: 30),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.deepPurple,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text("Close"),
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
     );
   }
 
@@ -1131,239 +1431,239 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
       ),
       builder:
           (context) => DraggableScrollableSheet(
-            initialChildSize: 0.7,
-            minChildSize: 0.5,
-            maxChildSize: 0.9,
-            builder:
-                (context, scrollController) => Container(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.9,
+        builder:
+            (context, scrollController) => Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _getFileIconColor(
+                        fileName,
+                      ).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      _getFileIcon(fileName),
+                      color: _getFileIconColor(fileName),
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fileName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _formatFileSize(fileSize),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const Divider(),
+              Expanded(
+                child:
+                isImage
+                    ? ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.network(
+                    url,
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    loadingBuilder: (
+                        context,
+                        child,
+                        loadingProgress,
+                        ) {
+                      if (loadingProgress == null) return child;
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment:
+                          MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(
+                              value:
+                              loadingProgress
+                                  .expectedTotalBytes !=
+                                  null
+                                  ? loadingProgress
+                                  .cumulativeBytesLoaded /
+                                  loadingProgress
+                                      .expectedTotalBytes!
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Loading image...',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    errorBuilder:
+                        (_, __, ___) => Container(
+                      height: 200,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(
+                          12,
+                        ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
+                      child: Column(
+                        mainAxisAlignment:
+                        MainAxisAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _getFileIconColor(
-                                fileName,
-                              ).withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Icon(
-                              _getFileIcon(fileName),
-                              color: _getFileIconColor(fileName),
-                              size: 30,
-                            ),
+                          Icon(
+                            Icons.broken_image,
+                            size: 48,
+                            color: Colors.grey,
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  fileName,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _formatFileSize(fileSize),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(height: 8),
+                          Text(
+                            'Failed to load image',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
-                      const Divider(),
-                      Expanded(
-                        child:
-                            isImage
-                                ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Image.network(
-                                    url,
-                                    fit: BoxFit.contain,
-                                    width: double.infinity,
-                                    loadingBuilder: (
-                                      context,
-                                      child,
-                                      loadingProgress,
-                                    ) {
-                                      if (loadingProgress == null) return child;
-                                      return Center(
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            CircularProgressIndicator(
-                                              value:
-                                                  loadingProgress
-                                                              .expectedTotalBytes !=
-                                                          null
-                                                      ? loadingProgress
-                                                              .cumulativeBytesLoaded /
-                                                          loadingProgress
-                                                              .expectedTotalBytes!
-                                                      : null,
-                                            ),
-                                            const SizedBox(height: 16),
-                                            Text(
-                                              'Loading image...',
-                                              style: TextStyle(
-                                                color: Colors.grey.shade600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder:
-                                        (_, __, ___) => Container(
-                                          height: 200,
-                                          decoration: BoxDecoration(
-                                            color: Colors.grey.shade100,
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.broken_image,
-                                                size: 48,
-                                                color: Colors.grey,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Text(
-                                                'Failed to load image',
-                                                style: TextStyle(
-                                                  color: Colors.grey.shade600,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                  ),
-                                )
-                                : Center(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        _getFileIcon(fileName),
-                                        size: 80,
-                                        color: _getFileIconColor(fileName),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      Text(
-                                        'File Type: ${fileName.split('.').last.toUpperCase()}',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Size: ${_formatFileSize(fileSize)}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          ElevatedButton.icon(
-                                            onPressed: () {
-                                              _viewFile(url, fileName);
-                                              Navigator.pop(context);
-                                            },
-                                            icon: const Icon(Icons.visibility),
-                                            label: const Text('Open'),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: Colors.blue,
-                                              foregroundColor: Colors.white,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          OutlinedButton.icon(
-                                            onPressed:
-                                                () => _shareFile(url, fileName),
-                                            icon: const Icon(Icons.share),
-                                            label: const Text('Share'),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                    ),
+                  ),
+                )
+                    : Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _getFileIcon(fileName),
+                        size: 80,
+                        color: _getFileIconColor(fileName),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
+                      Text(
+                        'File Type: ${fileName.split('.').last.toUpperCase()}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Size: ${_formatFileSize(fileSize)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
                       Row(
+                        mainAxisAlignment:
+                        MainAxisAlignment.center,
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.close),
-                              label: const Text('Close'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              _viewFile(url, fileName);
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(Icons.visibility),
+                            label: const Text('Open'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.blue,
+                              foregroundColor: Colors.white,
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => _downloadFile(url, fileName),
-                              icon: const Icon(Icons.download),
-                              label: const Text('Download'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
+                          OutlinedButton.icon(
+                            onPressed:
+                                () => _shareFile(url, fileName),
+                            icon: const Icon(Icons.share),
+                            label: const Text('Share'),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                      label: const Text('Close'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _downloadFile(url, fileName),
+                      icon: const Icon(Icons.download),
+                      label: const Text('Download'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
+        ),
+      ),
     );
   }
 
@@ -1372,46 +1672,47 @@ class _TeacherNoticeViewPageState extends State<TeacherNoticeViewPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text("Filter Notices"),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children:
-                  _filterOptions.map((option) {
-                    return RadioListTile<String>(
-                      title: Row(
-                        children: [
-                          if (option != "All")
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color:
-                                    option == "Urgent"
-                                        ? Colors.red
-                                        : (option == "Important"
-                                            ? Colors.orange
-                                            : Colors.blue),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          const SizedBox(width: 8),
-                          Text(option),
-                        ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Filter Notices"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children:
+          _filterOptions.map((option) {
+            return RadioListTile<String>(
+              title: Row(
+                children: [
+                  if (option != "All")
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color:
+                        option == "Urgent"
+                            ? Colors.red
+                            : (option == "Important"
+                            ? Colors.orange
+                            : Colors.blue),
+                        shape: BoxShape.circle,
                       ),
-                      value: option,
-                      groupValue: _selectedFilter,
-                      activeColor: Colors.deepPurple,
-                      onChanged: (value) {
-                        setState(() => _selectedFilter = value!);
-                        Navigator.pop(context);
-                      },
-                    );
-                  }).toList(),
-            ),
-          ),
+                    ),
+                  const SizedBox(width: 8),
+                  Text(option),
+                ],
+              ),
+              value: option,
+              groupValue: _selectedFilter,
+              activeColor: Colors.deepPurple,
+              onChanged: (value) {
+                setState(() => _selectedFilter = value!);
+                Navigator.pop(context);
+              },
+            );
+          }).toList(),
+        ),
+      ),
     );
   }
 }
+

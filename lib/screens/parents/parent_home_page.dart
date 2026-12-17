@@ -61,33 +61,33 @@ class _ParentHomePageState extends State<ParentHomePage>
     try {
       // Load unread notifications
       final notifications =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('notifications')
-              .where('studentId', isEqualTo: _selectedStudentId)
-              .where('isRead', isEqualTo: false)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('notifications')
+          .where('studentId', isEqualTo: _selectedStudentId)
+          .where('isRead', isEqualTo: false)
+          .get();
 
       // Load pending complaints
       final complaints =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('complaints')
-              .where('studentId', isEqualTo: _selectedStudentId)
-              .where('status', isEqualTo: 'pending')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('complaints')
+          .where('studentId', isEqualTo: _selectedStudentId)
+          .where('status', isEqualTo: 'pending')
+          .get();
 
       // Load pending homework
       final homework =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('homework')
-              .where('className', isEqualTo: _selectedClassName)
-              .where('section', isEqualTo: _selectedSection)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('homework')
+          .where('className', isEqualTo: _selectedClassName)
+          .where('section', isEqualTo: _selectedSection)
+          .get();
 
       setState(() {
         _unreadNotifications = notifications.docs.length;
@@ -116,45 +116,45 @@ class _ParentHomePageState extends State<ParentHomePage>
       barrierDismissible: false,
       builder:
           (context) => AlertDialog(
-            title: const Text("Logout"),
-            content: const Text("Are you sure you want to logout?"),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Logging out...")),
-                  );
-                  try {
-                    await FirebaseAuth.instance.signOut();
-                    if (mounted) {
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(
-                          builder: (context) =>  LoginPage(role: 'Parent'),
-                        ),
-                        (route) => false,
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Error: $e"),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  }
-                },
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Logout"),
-              ),
-            ],
+        title: const Text("Logout"),
+        content: const Text("Are you sure you want to logout?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
           ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Logging out...")),
+              );
+              try {
+                await FirebaseAuth.instance.signOut();
+                if (mounted) {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (context) =>  LoginPage(role: 'Parent'),
+                    ),
+                        (route) => false,
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text("Error: $e"),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Logout"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -173,35 +173,35 @@ class _ParentHomePageState extends State<ParentHomePage>
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text("Help & Support"),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text("📞 Contact School:"),
-                SizedBox(height: 8),
-                Text("Phone: +91 9994401291"),
-                Text("Email: dr.s.davidraj@gmail.com"),
-                SizedBox(height: 16),
-                Text("🕒 Support Hours:"),
-                SizedBox(height: 8),
-                Text("Monday - Friday: 9:00 AM - 5:00 PM"),
-                Divider(),
-                Text(
-                  "For urgent issues, please contact the school office directly.",
-                ),
-              ],
+        title: const Text("Help & Support"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text("📞 Contact School:"),
+            SizedBox(height: 8),
+            Text("Phone: +91 9994401291"),
+            Text("Email: dr.s.davidraj@gmail.com"),
+            SizedBox(height: 16),
+            Text("🕒 Support Hours:"),
+            SizedBox(height: 8),
+            Text("Monday - Friday: 9:00 AM - 5:00 PM"),
+            Divider(),
+            Text(
+              "For urgent issues, please contact the school office directly.",
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text(
-                  "Close",
-                  style: TextStyle(color: Colors.orange),
-                ),
-              ),
-            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              "Close",
+              style: TextStyle(color: Colors.orange),
+            ),
           ),
+        ],
+      ),
     );
   }
 
@@ -214,14 +214,14 @@ class _ParentHomePageState extends State<ParentHomePage>
       children: const [
         Text(
           "A complete school ERP solution for parents, teachers, and administrators.\n\n"
-          "Features:\n"
-          "• Real-time attendance tracking\n"
-          "• Homework management\n"
-          "• Exam results and report cards\n"
-          "• Fee payment and tracking\n"
-          "• Complaint management\n"
-          "• Notifications and announcements\n\n"
-          "© 2025 Smart School. All rights reserved.",
+              "Features:\n"
+              "• Real-time attendance tracking\n"
+              "• Homework management\n"
+              "• Exam results and report cards\n"
+              "• Fee payment and tracking\n"
+              "• Complaint management\n"
+              "• Notifications and announcements\n\n"
+              "© 2025 Smart School. All rights reserved.",
         ),
       ],
     );
@@ -235,216 +235,216 @@ class _ParentHomePageState extends State<ParentHomePage>
       ),
       builder:
           (context) => Container(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    "Quick Actions",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                _quickActionItem(
-                  icon: Icons.calendar_today,
-                  title: "Attendance",
-                  color: Colors.green,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null &&
-                        _selectedStudentName != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentAttendanceViewPage(
-                                studentId: _selectedStudentId!,
-                                studentName: _selectedStudentName!,
-                                className: _selectedClassName!,
-                                section: _selectedSection!,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.assignment,
-                  title: "Homework",
-                  color: Colors.blue,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentHomeworkViewPage(
-                                studentId: _selectedStudentId!,
-                                className: _selectedClassName!,
-                                section: _selectedSection!,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.assessment,
-                  title: "Results",
-                  color: Colors.purple,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentViewResultsPage(
-                                studentId: _selectedStudentId!,
-                                studentName: _selectedStudentName!,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.calendar_month,
-                  title: "Exam Schedule",
-                  color: Colors.teal,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentExamSchedulePage(
-                                className: _selectedClassName,
-                                section: _selectedSection,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.receipt,
-                  title: "Fee Status",
-                  color: Colors.deepPurple,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) =>
-                                  FeeStatusPage(studentId: _selectedStudentId!),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.receipt_long,
-                  title: "Fee History",
-                  color: Colors.blue,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => FeeHistoryPage(
-                                studentId: _selectedStudentId!,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.announcement,
-                  title: "Notices",
-                  color: Colors.orange,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentNoticesPage(
-                                className: _selectedClassName,
-                                section: _selectedSection,
-                              ),
-                        ),
-                      );
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.feedback,
-                  title: "Complaint",
-                  color: Colors.red,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentComplaintPage(
-                                studentId: _selectedStudentId!,
-                              ),
-                        ),
-                      ).then((_) => _loadUnreadCounts());
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-                _quickActionItem(
-                  icon: Icons.notifications,
-                  title: "Notifications",
-                  color: Colors.teal,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (_selectedStudentId != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (_) => ParentNotificationsPage(
-                                studentId: _selectedStudentId!,
-                              ),
-                        ),
-                      ).then((_) => _loadUnreadCounts());
-                    } else {
-                      _showSelectChildSnackbar();
-                    }
-                  },
-                ),
-              ],
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                "Quick Actions",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
             ),
-          ),
+            _quickActionItem(
+              icon: Icons.calendar_today,
+              title: "Attendance",
+              color: Colors.green,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null &&
+                    _selectedStudentName != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentAttendanceViewPage(
+                        studentId: _selectedStudentId!,
+                        studentName: _selectedStudentName!,
+                        className: _selectedClassName!,
+                        section: _selectedSection!,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.assignment,
+              title: "Homework",
+              color: Colors.blue,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentHomeworkViewPage(
+                        studentId: _selectedStudentId!,
+                        className: _selectedClassName!,
+                        section: _selectedSection!,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.assessment,
+              title: "Results",
+              color: Colors.purple,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentViewResultsPage(
+                        studentId: _selectedStudentId!,
+                        studentName: _selectedStudentName!,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.calendar_month,
+              title: "Exam Schedule",
+              color: Colors.teal,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentExamSchedulePage(
+                        className: _selectedClassName,
+                        section: _selectedSection,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.receipt,
+              title: "Fee Status",
+              color: Colors.deepPurple,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) =>
+                          FeeStatusPage(studentId: _selectedStudentId!),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.receipt_long,
+              title: "Fee History",
+              color: Colors.blue,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => FeeHistoryPage(
+                        studentId: _selectedStudentId!,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.announcement,
+              title: "Notices",
+              color: Colors.orange,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentNoticesPage(
+                        className: _selectedClassName,
+                        section: _selectedSection,
+                      ),
+                    ),
+                  );
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.feedback,
+              title: "Complaint",
+              color: Colors.red,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentComplaintPage(
+                        studentId: _selectedStudentId!,
+                      ),
+                    ),
+                  ).then((_) => _loadUnreadCounts());
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+            _quickActionItem(
+              icon: Icons.notifications,
+              title: "Notifications",
+              color: Colors.teal,
+              onTap: () {
+                Navigator.pop(context);
+                if (_selectedStudentId != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => ParentNotificationsPage(
+                        studentId: _selectedStudentId!,
+                      ),
+                    ),
+                  ).then((_) => _loadUnreadCounts());
+                } else {
+                  _showSelectChildSnackbar();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -514,8 +514,8 @@ class _ParentHomePageState extends State<ParentHomePage>
                       MaterialPageRoute(
                         builder:
                             (_) => ParentNotificationsPage(
-                              studentId: _selectedStudentId!,
-                            ),
+                          studentId: _selectedStudentId!,
+                        ),
                       ),
                     ).then((_) => _loadUnreadCounts());
                   } else {
@@ -558,12 +558,12 @@ class _ParentHomePageState extends State<ParentHomePage>
       drawer: _buildDrawer(),
       body: StreamBuilder<QuerySnapshot>(
         stream:
-            FirebaseFirestore.instance
-                .collection('schools')
-                .doc(_schoolId)
-                .collection('students')
-                .where('parentUid', isEqualTo: parentUid)
-                .snapshots(),
+        FirebaseFirestore.instance
+            .collection('schools')
+            .doc(_schoolId)
+            .collection('students')
+            .where('parentUid', isEqualTo: parentUid)
+            .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -619,10 +619,10 @@ class _ParentHomePageState extends State<ParentHomePage>
                 const SizedBox(height: 10),
                 StreamBuilder<DocumentSnapshot>(
                   stream:
-                      FirebaseFirestore.instance
-                          .collection('schools')
-                          .doc(_schoolId)
-                          .snapshots(),
+                  FirebaseFirestore.instance
+                      .collection('schools')
+                      .doc(_schoolId)
+                      .snapshots(),
                   builder: (context, snapshot) {
                     String schoolName = "School";
                     if (snapshot.hasData && snapshot.data!.exists) {
@@ -680,11 +680,11 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentAttendanceViewPage(
-                                studentId: _selectedStudentId!,
-                                studentName: _selectedStudentName!,
-                                className: _selectedClassName!,
-                                section: _selectedSection!,
-                              ),
+                            studentId: _selectedStudentId!,
+                            studentName: _selectedStudentName!,
+                            className: _selectedClassName!,
+                            section: _selectedSection!,
+                          ),
                         ),
                       );
                     } else {
@@ -696,9 +696,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                   icon: Icons.assignment,
                   title: "Homework",
                   badge:
-                      _pendingHomeworkCount > 0
-                          ? _pendingHomeworkCount.toString()
-                          : null,
+                  _pendingHomeworkCount > 0
+                      ? _pendingHomeworkCount.toString()
+                      : null,
                   onTap: () {
                     Navigator.pop(context);
                     if (_selectedStudentId != null) {
@@ -707,10 +707,10 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentHomeworkViewPage(
-                                studentId: _selectedStudentId!,
-                                className: _selectedClassName!,
-                                section: _selectedSection!,
-                              ),
+                            studentId: _selectedStudentId!,
+                            className: _selectedClassName!,
+                            section: _selectedSection!,
+                          ),
                         ),
                       );
                     } else {
@@ -729,9 +729,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentViewResultsPage(
-                                studentId: _selectedStudentId!,
-                                studentName: _selectedStudentName!,
-                              ),
+                            studentId: _selectedStudentId!,
+                            studentName: _selectedStudentName!,
+                          ),
                         ),
                       );
                     } else {
@@ -750,9 +750,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentExamSchedulePage(
-                                className: _selectedClassName,
-                                section: _selectedSection,
-                              ),
+                            className: _selectedClassName,
+                            section: _selectedSection,
+                          ),
                         ),
                       );
                     } else {
@@ -771,7 +771,7 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) =>
-                                  FeeStatusPage(studentId: _selectedStudentId!),
+                              FeeStatusPage(studentId: _selectedStudentId!),
                         ),
                       );
                     } else {
@@ -790,8 +790,8 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => FeeHistoryPage(
-                                studentId: _selectedStudentId!,
-                              ),
+                            studentId: _selectedStudentId!,
+                          ),
                         ),
                       );
                     } else {
@@ -811,9 +811,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentNoticesPage(
-                                className: _selectedClassName,
-                                section: _selectedSection,
-                              ),
+                            className: _selectedClassName,
+                            section: _selectedSection,
+                          ),
                         ),
                       );
                     } else {
@@ -825,9 +825,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                   icon: Icons.feedback,
                   title: "Complaints",
                   badge:
-                      _unreadComplaints > 0
-                          ? _unreadComplaints.toString()
-                          : null,
+                  _unreadComplaints > 0
+                      ? _unreadComplaints.toString()
+                      : null,
                   onTap: () {
                     Navigator.pop(context);
                     if (_selectedStudentId != null) {
@@ -836,8 +836,8 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentComplaintPage(
-                                studentId: _selectedStudentId!,
-                              ),
+                            studentId: _selectedStudentId!,
+                          ),
                         ),
                       ).then((_) => _loadUnreadCounts());
                     } else {
@@ -849,9 +849,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                   icon: Icons.notifications,
                   title: "Notifications",
                   badge:
-                      _unreadNotifications > 0
-                          ? _unreadNotifications.toString()
-                          : null,
+                  _unreadNotifications > 0
+                      ? _unreadNotifications.toString()
+                      : null,
                   onTap: () {
                     Navigator.pop(context);
                     if (_selectedStudentId != null) {
@@ -860,8 +860,8 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentNotificationsPage(
-                                studentId: _selectedStudentId!,
-                              ),
+                            studentId: _selectedStudentId!,
+                          ),
                         ),
                       ).then((_) => _loadUnreadCounts());
                     } else {
@@ -881,9 +881,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                         MaterialPageRoute(
                           builder:
                               (_) => ParentProfilePage(
-                                studentId: _selectedStudentId!,
-                                schoolId: _schoolId!,
-                              ),
+                            studentId: _selectedStudentId!,
+                            schoolId: _schoolId!,
+                          ),
                         ),
                       );
                     } else {
@@ -901,9 +901,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                       MaterialPageRoute(
                         builder:
                             (_) => ParentSettingsPage(
-                              schoolId: _schoolId!,
-                              parentUid: FirebaseAuth.instance.currentUser!.uid,
-                            ),
+                          schoolId: _schoolId!,
+                          parentUid: FirebaseAuth.instance.currentUser!.uid,
+                        ),
                       ),
                     );
                   },
@@ -959,23 +959,23 @@ class _ParentHomePageState extends State<ParentHomePage>
         ),
       ),
       trailing:
-          badge != null
-              ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              )
-              : null,
+      badge != null
+          ? Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          badge,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      )
+          : null,
       onTap: onTap,
     );
   }
@@ -1047,27 +1047,27 @@ class _ParentHomePageState extends State<ParentHomePage>
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side:
-                  isSelected
-                      ? BorderSide(color: Colors.orange, width: 2)
-                      : BorderSide.none,
+              isSelected
+                  ? BorderSide(color: Colors.orange, width: 2)
+                  : BorderSide.none,
             ),
             margin: const EdgeInsets.only(bottom: 12),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 gradient:
-                    isSelected
-                        ? const LinearGradient(
-                          colors: [Colors.white, Colors.orange],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                        : null,
+                isSelected
+                    ? const LinearGradient(
+                  colors: [Colors.white, Colors.orange],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+                    : null,
               ),
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor:
-                      isSelected ? Colors.orange : Colors.orange.shade100,
+                  isSelected ? Colors.orange : Colors.orange.shade100,
                   child: Icon(
                     Icons.person,
                     color: isSelected ? Colors.white : Colors.orange,
@@ -1091,30 +1091,30 @@ class _ParentHomePageState extends State<ParentHomePage>
                   ],
                 ),
                 trailing:
-                    isSelected
-                        ? Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.orange,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'SELECTED',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        )
-                        : const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 16,
-                          color: Colors.grey,
-                        ),
+                isSelected
+                    ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'SELECTED',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                )
+                    : const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: Colors.grey,
+                ),
               ),
             ),
           ),
@@ -1210,12 +1210,12 @@ class _ParentHomePageState extends State<ParentHomePage>
   // ================= FIXED ATTENDANCE METHODS =================
 
   Widget _buildStudentHeader(
-    String name,
-    String className,
-    String section,
-    String rollNo,
-    String admissionNo,
-  ) {
+      String name,
+      String className,
+      String section,
+      String rollNo,
+      String admissionNo,
+      ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1347,10 +1347,10 @@ class _ParentHomePageState extends State<ParentHomePage>
     try {
       // Use collection group query for better performance
       final records =
-          await FirebaseFirestore.instance
-              .collectionGroup('records')
-              .where('studentId', isEqualTo: studentId)
-              .get();
+      await FirebaseFirestore.instance
+          .collectionGroup('records')
+          .where('studentId', isEqualTo: studentId)
+          .get();
 
       int present = 0;
       int total = 0;
@@ -1368,12 +1368,12 @@ class _ParentHomePageState extends State<ParentHomePage>
 
       // Get fee data
       final fees =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('student_fees')
-              .where('studentId', isEqualTo: studentId)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('student_fees')
+          .where('studentId', isEqualTo: studentId)
+          .get();
 
       double paid = 0;
       double due = 0;
@@ -1400,17 +1400,17 @@ class _ParentHomePageState extends State<ParentHomePage>
 
   // FIXED: Correct attendance fetching method
   Future<List<Map<String, dynamic>>> _getRecentAttendance(
-    String studentId,
-    String className,
-    String section,
-  ) async {
+      String studentId,
+      String className,
+      String section,
+      ) async {
     try {
       // Method 1: Try collection group query first
       final recordsSnapshot =
-          await FirebaseFirestore.instance
-              .collectionGroup('records')
-              .where('studentId', isEqualTo: studentId)
-              .get();
+      await FirebaseFirestore.instance
+          .collectionGroup('records')
+          .where('studentId', isEqualTo: studentId)
+          .get();
 
       List<Map<String, dynamic>> records = [];
 
@@ -1441,17 +1441,17 @@ class _ParentHomePageState extends State<ParentHomePage>
 
   // Fallback method
   Future<List<Map<String, dynamic>>> _getRecentAttendanceFallback(
-    String studentId,
-    String className,
-    String section,
-  ) async {
+      String studentId,
+      String className,
+      String section,
+      ) async {
     try {
       final attendanceDocs =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('attendance')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('attendance')
+          .get();
 
       List<Map<String, dynamic>> records = [];
 
@@ -1460,7 +1460,7 @@ class _ParentHomePageState extends State<ParentHomePage>
 
         // Try to get record by studentId
         final recordDoc =
-            await dateDoc.reference.collection('records').doc(studentId).get();
+        await dateDoc.reference.collection('records').doc(studentId).get();
 
         if (recordDoc.exists) {
           final data = recordDoc.data()!;
@@ -1468,12 +1468,12 @@ class _ParentHomePageState extends State<ParentHomePage>
         } else {
           // Also try to find by className and section if studentId not found
           final querySnapshot =
-              await dateDoc.reference
-                  .collection('records')
-                  .where('className', isEqualTo: className)
-                  .where('section', isEqualTo: section)
-                  .where('studentId', isEqualTo: studentId)
-                  .get();
+          await dateDoc.reference
+              .collection('records')
+              .where('className', isEqualTo: className)
+              .where('section', isEqualTo: section)
+              .where('studentId', isEqualTo: studentId)
+              .get();
 
           for (var doc in querySnapshot.docs) {
             records.add({
@@ -1494,10 +1494,10 @@ class _ParentHomePageState extends State<ParentHomePage>
   }
 
   Widget _buildAttendanceSummary(
-    String studentId,
-    String className,
-    String section,
-  ) {
+      String studentId,
+      String className,
+      String section,
+      ) {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _getRecentAttendance(studentId, className, section),
       builder: (context, snapshot) {
@@ -1610,9 +1610,9 @@ class _ParentHomePageState extends State<ParentHomePage>
                     final date = DateTime.parse(record['date']);
                     final status = record['status'];
                     Color statusColor =
-                        status == 'Present'
-                            ? Colors.green
-                            : (status == 'Late' ? Colors.orange : Colors.red);
+                    status == 'Present'
+                        ? Colors.green
+                        : (status == 'Late' ? Colors.orange : Colors.red);
 
                     return ListTile(
                       leading: CircleAvatar(
@@ -1621,8 +1621,8 @@ class _ParentHomePageState extends State<ParentHomePage>
                           status == 'Present'
                               ? Icons.check_circle
                               : (status == 'Late'
-                                  ? Icons.access_time
-                                  : Icons.cancel),
+                              ? Icons.access_time
+                              : Icons.cancel),
                           color: statusColor,
                           size: 20,
                         ),
@@ -1669,11 +1669,11 @@ class _ParentHomePageState extends State<ParentHomePage>
                             MaterialPageRoute(
                               builder:
                                   (_) => ParentAttendanceViewPage(
-                                    studentId: _selectedStudentId!,
-                                    studentName: _selectedStudentName!,
-                                    className: className,
-                                    section: section,
-                                  ),
+                                studentId: _selectedStudentId!,
+                                studentName: _selectedStudentName!,
+                                className: className,
+                                section: section,
+                              ),
                             ),
                           );
                         }
@@ -1691,12 +1691,12 @@ class _ParentHomePageState extends State<ParentHomePage>
 
   Future<Map<String, double>> _getFeeData(String studentId) async {
     final fees =
-        await FirebaseFirestore.instance
-            .collection('schools')
-            .doc(_schoolId)
-            .collection('student_fees')
-            .where('studentId', isEqualTo: studentId)
-            .get();
+    await FirebaseFirestore.instance
+        .collection('schools')
+        .doc(_schoolId)
+        .collection('student_fees')
+        .where('studentId', isEqualTo: studentId)
+        .get();
 
     double paid = 0;
     double due = 0;
@@ -1715,12 +1715,12 @@ class _ParentHomePageState extends State<ParentHomePage>
   Widget _buildFeeDetails(String studentId) {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(_schoolId)
-              .collection('student_fees')
-              .where('studentId', isEqualTo: studentId)
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(_schoolId)
+          .collection('student_fees')
+          .where('studentId', isEqualTo: studentId)
+          .snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Card(
@@ -1773,18 +1773,18 @@ class _ParentHomePageState extends State<ParentHomePage>
                     final data = doc.data() as Map<String, dynamic>;
                     final amount = (data['amount'] ?? 0).toDouble();
                     final dueDate =
-                        data['dueDate'] != null
-                            ? (data['dueDate'] as Timestamp).toDate()
-                            : null;
+                    data['dueDate'] != null
+                        ? (data['dueDate'] as Timestamp).toDate()
+                        : null;
                     final status = data['status'] ?? 'pending';
                     final feeType = data['feeType'] ?? 'Fee';
 
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor:
-                            status == 'paid'
-                                ? Colors.green.shade100
-                                : Colors.red.shade100,
+                        status == 'paid'
+                            ? Colors.green.shade100
+                            : Colors.red.shade100,
                         radius: 20,
                         child: Icon(
                           status == 'paid' ? Icons.check : Icons.pending,
@@ -1797,11 +1797,11 @@ class _ParentHomePageState extends State<ParentHomePage>
                         style: const TextStyle(fontWeight: FontWeight.w500),
                       ),
                       subtitle:
-                          dueDate != null
-                              ? Text(
-                                'Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
-                              )
-                              : null,
+                      dueDate != null
+                          ? Text(
+                        'Due: ${DateFormat('dd MMM yyyy').format(dueDate)}',
+                      )
+                          : null,
                       trailing: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1820,18 +1820,18 @@ class _ParentHomePageState extends State<ParentHomePage>
                             ),
                             decoration: BoxDecoration(
                               color:
-                                  status == 'paid'
-                                      ? Colors.green.shade100
-                                      : Colors.red.shade100,
+                              status == 'paid'
+                                  ? Colors.green.shade100
+                                  : Colors.red.shade100,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               status.toUpperCase(),
                               style: TextStyle(
                                 color:
-                                    status == 'paid'
-                                        ? Colors.green
-                                        : Colors.red,
+                                status == 'paid'
+                                    ? Colors.green
+                                    : Colors.red,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
