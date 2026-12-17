@@ -13,11 +13,13 @@ import 'package:schoolprojectjan/services/notification_service.dart';
 class TeacherHomeworkPostPage extends StatefulWidget {
   final String? editHomeworkId;
   final Map<String, dynamic>? editData;
+  final VoidCallback? onBackToDashboard;
 
   const TeacherHomeworkPostPage({
     super.key,
     this.editHomeworkId,
     this.editData,
+    this.onBackToDashboard,
   });
 
   @override
@@ -549,18 +551,58 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
     super.dispose();
   }
 
+  void _handleBackToDashboard() {
+    // TeacherHome supplies this callback so the IndexedStack switches to Home.
+    if (widget.onBackToDashboard != null) {
+      widget.onBackToDashboard!.call();
+      return;
+    }
+
+    // If this page was opened as a separate route, return to the previous page.
+    // At the root route, do nothing rather than closing the app.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        title: Text(
-          isEditing ? "Edit Homework" : "Post New Homework",
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          tooltip: 'Back to Teacher Dashboard',
+          onPressed: _handleBackToDashboard,
+          icon: const Icon(Icons.arrow_back_rounded),
         ),
-        backgroundColor: Colors.deepPurple,
+        titleSpacing: 4,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isEditing ? 'Edit Homework' : 'Post New Homework',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Text(
+              'Create and assign student work',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.white70,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFF4527A0),
         foregroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: false,
         actions: [
           if (isEditing)

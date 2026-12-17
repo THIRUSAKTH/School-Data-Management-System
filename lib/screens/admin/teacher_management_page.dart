@@ -27,6 +27,90 @@ class _TeacherManagementPageState extends State<TeacherManagementPage> {
     _loadStatistics();
   }
 
+  void _showTeacherAddedSuccessDialog() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF7EF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF219653),
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Teacher Added Successfully',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF172B4D),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                const Text(
+                  'The teacher details have been saved successfully.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF667085),
+                    fontSize: 14,
+                    height: 1.5,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _loadStatistics() async {
     setState(() => _isLoadingStats = true);
 
@@ -81,6 +165,35 @@ class _TeacherManagementPageState extends State<TeacherManagementPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          final result = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute<bool>(
+              builder: (_) => AdminAddTeacherPage(schoolId: widget.schoolId),
+            ),
+          );
+
+          if (!mounted) return;
+          if (result == true) {
+            await _loadStatistics();
+            if (!mounted) return;
+            _showTeacherAddedSuccessDialog();
+          }
+        },
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text(
+          'Add Teacher',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -103,25 +216,6 @@ class _TeacherManagementPageState extends State<TeacherManagementPage> {
               ),
             ),
             const SizedBox(height: 12),
-
-            // Add Teacher Card
-            _buildActionCard(
-              icon: Icons.person_add,
-              title: "Add Teacher",
-              subtitle: "Create new teacher account",
-              color: Colors.green,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdminAddTeacherPage(schoolId: widget.schoolId),
-                  ),
-                );
-                if (result == true) {
-                  _loadStatistics();
-                }
-              },
-            ),
 
             // Teachers List Card
             _buildActionCard(
@@ -564,3 +658,4 @@ class _TeacherManagementPageState extends State<TeacherManagementPage> {
     );
   }
 }
+

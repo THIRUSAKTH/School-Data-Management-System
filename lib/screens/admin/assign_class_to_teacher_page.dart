@@ -30,6 +30,7 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _sectionNotApplicable = false;
 
   String? _selectedClass;
   String? _selectedSection;
@@ -145,7 +146,7 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
       }
     }
 
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _isLoading = false);
   }
 
   @override
@@ -272,6 +273,28 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
           const SizedBox(height: 10),
           _buildClassDropdown(),
           const SizedBox(height: 10),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text(
+              'Section Not Applicable (NA)',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            value: _sectionNotApplicable,
+            onChanged: (checked) {
+              setState(() {
+                _sectionNotApplicable = checked ?? false;
+                if (_sectionNotApplicable) {
+                  _selectedSection = 'NA';
+                  _sectionController.text = 'NA';
+                } else {
+                  _selectedSection = null;
+                  _sectionController.clear();
+                }
+              });
+            },
+          ),
           _buildSectionDropdown(),
           const SizedBox(height: 10),
           _buildSubjectDropdown(),
@@ -327,10 +350,6 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
         isDense: true,
       ),
       items: [
-        const DropdownMenuItem<String>(
-          value: null,
-          child: Text('Select Class'),
-        ),
         ..._availableClasses.map((className) {
           return DropdownMenuItem<String>(
             value: className,
@@ -349,30 +368,40 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   Widget _buildSectionDropdown() {
     return DropdownButtonFormField<String>(
-      value: _selectedSection,
-      hint: const Text('Select Section'),
+      value: _sectionNotApplicable ? null : _selectedSection,
+      hint: Text(_sectionNotApplicable ? 'Section: NA' : 'Select Section'),
       isExpanded: true,
-      decoration: const InputDecoration(
-        border: OutlineInputBorder(),
-        prefixIcon: Icon(Icons.group, size: 18),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        isDense: true,
-      ),
-      items: [
-        const DropdownMenuItem<String>(
-          value: null,
-          child: Text('Select Section'),
+      decoration: InputDecoration(
+        border: const OutlineInputBorder(),
+        prefixIcon: const Icon(Icons.group, size: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
         ),
-        ..._availableSections.map((section) {
-          return DropdownMenuItem<String>(value: section, child: Text(section));
-        }).toList(),
-      ],
-      onChanged: (value) {
-        setState(() {
-          _selectedSection = value;
-          _sectionController.text = value ?? '';
-        });
-      },
+        isDense: true,
+        filled: _sectionNotApplicable,
+        fillColor: _sectionNotApplicable ? Colors.grey.shade100 : null,
+      ),
+      items:
+          _sectionNotApplicable
+              ? const <DropdownMenuItem<String>>[]
+              : _availableSections
+                  .map(
+                    (section) => DropdownMenuItem<String>(
+                      value: section,
+                      child: Text(section),
+                    ),
+                  )
+                  .toList(),
+      onChanged:
+          _sectionNotApplicable
+              ? null
+              : (value) {
+                setState(() {
+                  _selectedSection = value;
+                  _sectionController.text = value ?? '';
+                });
+              },
     );
   }
 
@@ -403,10 +432,6 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
         isDense: true,
       ),
       items: [
-        const DropdownMenuItem<String>(
-          value: null,
-          child: Text('Select Subject'),
-        ),
         ..._availableSubjects.map((subject) {
           return DropdownMenuItem<String>(value: subject, child: Text(subject));
         }).toList(),
@@ -570,7 +595,8 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   void _addAssignment() {
     final className = _classController.text.trim();
-    final section = _sectionController.text.trim();
+    final section =
+        _sectionNotApplicable ? 'NA' : _sectionController.text.trim();
     final subject = _subjectController.text.trim();
 
     if (className.isEmpty || section.isEmpty) {
@@ -608,11 +634,11 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
     // Clear form
     _classController.clear();
-    _sectionController.clear();
     _subjectController.clear();
     setState(() {
       _selectedClass = null;
-      _selectedSection = null;
+      _selectedSection = _sectionNotApplicable ? 'NA' : null;
+      _sectionController.text = _sectionNotApplicable ? 'NA' : '';
       _selectedSubject = null;
     });
 

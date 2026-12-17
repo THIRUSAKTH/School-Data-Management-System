@@ -184,7 +184,7 @@ class _TeacherLeaveApplicationState extends State<TeacherLeaveApplication> {
     } catch (e) {
       _snack('Error: $e', const Color(0xFFE05C5C));
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 

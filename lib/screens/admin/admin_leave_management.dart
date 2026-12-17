@@ -181,10 +181,11 @@ class _LeaveList extends StatelessWidget {
     required this.usersCol,
   });
 
+  // Fetch the school-scoped requests without combining where() and orderBy().
+  // That combination requires a Firestore composite index. Filtering and sorting
+  // are performed locally below, so this page works without creating that index.
   Stream<QuerySnapshot> _stream() {
-    Query q = leaveCol.orderBy('createdAt', descending: true);
-    if (tab.filter != 'all') q = q.where('status', isEqualTo: tab.filter);
-    return q.snapshots();
+    return leaveCol.snapshots();
   }
 
   @override
@@ -211,7 +212,30 @@ class _LeaveList extends StatelessWidget {
           );
         }
 
-        final docs = snapshot.data?.docs ?? [];
+        final docs = (snapshot.data?.docs ?? []).where((doc) {
+          if (tab.filter == 'all') return true;
+          final data = doc.data() as Map<String, dynamic>;
+          return (data['status'] ?? 'pending').toString().toLowerCase() ==
+              tab.filter;
+        }).toList()
+          ..sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            DateTime? dateOf(Map<String, dynamic> data) {
+              final value = data['createdAt'] ?? data['appliedAt'];
+              if (value is Timestamp) return value.toDate();
+              if (value is DateTime) return value;
+              if (value is String) return DateTime.tryParse(value);
+              return null;
+            }
+
+            final aDate = dateOf(aData);
+            final bDate = dateOf(bData);
+            if (aDate == null && bDate == null) return 0;
+            if (aDate == null) return 1;
+            if (bDate == null) return -1;
+            return bDate.compareTo(aDate);
+          });
 
         if (docs.isEmpty) {
           return Center(
@@ -336,7 +360,9 @@ class _LeaveCard extends StatelessWidget {
       // FCM push — look up teacher's FCM token from school users collection
       final teacherDoc = await usersCol.doc(teacherId).get();
       if (teacherDoc.exists) {
-        final fcmToken = (teacherDoc.data() as Map<String, dynamic>?);['fcmToken'];
+        final teacherData =
+        teacherDoc.data() as Map<String, dynamic>?;
+        final fcmToken = teacherData?['fcmToken'];
         if (fcmToken != null && fcmToken.toString().isNotEmpty) {
           await fcmQueueCol.add({
             'token':     fcmToken,

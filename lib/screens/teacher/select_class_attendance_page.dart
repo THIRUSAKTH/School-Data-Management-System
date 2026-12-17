@@ -6,10 +6,12 @@ import 'mark_attendance_page.dart';
 
 class SelectClassAttendancePage extends StatefulWidget {
   final String schoolId;
+  final VoidCallback? onBackToDashboard;
 
   const SelectClassAttendancePage({
     super.key,
     required this.schoolId,
+    this.onBackToDashboard,
   });
 
   @override
@@ -45,7 +47,8 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     setState(() => _isLoadingClasses = true);
 
     try {
-      final studentsSnapshot = await FirebaseFirestore.instance
+      final studentsSnapshot =
+      await FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
           .collection('students')
@@ -89,7 +92,8 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     });
 
     try {
-      final studentsSnapshot = await FirebaseFirestore.instance
+      final studentsSnapshot =
+      await FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
           .collection('students')
@@ -114,77 +118,95 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     }
   }
 
+  void _handleBackToDashboard() {
+    final callback = widget.onBackToDashboard;
+    if (callback != null) {
+      callback();
+      return;
+    }
+
+    // Safe fallback: pop this page only when it was pushed onto a route.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F6FC),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
-          "Mark Attendance",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        leading: IconButton(
+          tooltip: 'Back to teacher dashboard',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: _handleBackToDashboard,
         ),
-        backgroundColor: Colors.green,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Mark Attendance', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Class selection', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w400)),
+          ],
+        ),
+        backgroundColor: const Color(0xFF252B63),
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 24),
-            _buildClassSelector(),
-            const SizedBox(height: 20),
-            _buildSectionSelector(),
-            const SizedBox(height: 30),
-            _buildRecentAttendanceCard(),
-            const SizedBox(height: 20),
-            _buildSubmitButton(),
-            // Add this after _buildSubmitButton() in the Column
-
-            const SizedBox(height: 12),
-
-// Add Student Button
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  String className = classController.text.trim();
-                  String section = sectionController.text.trim().toUpperCase();
-
-                  if (className.isEmpty || section.isEmpty) {
-                    _showErrorSnackBar("Please select class and section first");
-                    return;
-                  }
-
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => TeacherAddStudentPage(
-                        className: className,
-                        section: section,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderCard(),
+                  const SizedBox(height: 22),
+                  _buildClassSelector(),
+                  const SizedBox(height: 14),
+                  _buildSectionSelector(),
+                  const SizedBox(height: 22),
+                  _buildSubmitButton(),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final className = classController.text.trim();
+                        final section = sectionController.text.trim().toUpperCase();
+                        if (className.isEmpty || section.isEmpty) {
+                          _showErrorSnackBar('Please select class and section first');
+                          return;
+                        }
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => TeacherAddStudentPage(
+                              className: className,
+                              section: section,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+                      label: const Text('Add New Student to this Class', style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF5146B8),
+                        side: const BorderSide(color: Color(0xFFD5D2F2)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                        backgroundColor: Colors.white,
                       ),
                     ),
-                  );
-                },
-                icon: const Icon(Icons.person_add),
-                label: const Text(
-                  "Add New Student to this Class",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.green,
-                  side: const BorderSide(color: Colors.green),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
                   ),
-                ),
+                  const SizedBox(height: 22),
+                  _buildRecentAttendanceCard(),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -192,36 +214,58 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
 
   Widget _buildHeaderCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.green, Colors.greenAccent],
+          colors: [Color(0xFF343A86), Color(0xFF6258C9), Color(0xFF8A7DEB)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
-          BoxShadow(
-            color: Colors.green.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+          BoxShadow(color: const Color(0xFF5146B8).withValues(alpha: 0.20), blurRadius: 22, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(right: -18, top: -24, child: Icon(Icons.fact_check_rounded, size: 132, color: Colors.white.withValues(alpha: 0.08))),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
+                child: const Icon(Icons.fact_check_rounded, size: 27, color: Colors.white),
+              ),
+              const SizedBox(height: 18),
+              const Text('Take attendance with ease', style: TextStyle(color: Colors.white, fontSize: 22, height: 1.2, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text("Choose your class and section to view the student list and record today's attendance.", style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 13, height: 1.5)),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  _buildStepPill('01', 'Class'),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 9), child: Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 18)),
+                  _buildStepPill('02', 'Section'),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 9), child: Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 18)),
+                  _buildStepPill('03', 'Students'),
+                ],
+              ),
+            ],
           ),
         ],
       ),
-      child: Column(
+    );
+  }
+
+  Widget _buildStepPill(String number, String label) {
+    return Expanded(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.checklist, size: 50, color: Colors.white),
-          const SizedBox(height: 12),
-          const Text(
-            "Mark Student Attendance",
-            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            "Select class and section to mark today's attendance",
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14),
-            textAlign: TextAlign.center,
-          ),
+          CircleAvatar(radius: 12, backgroundColor: Colors.white, child: Text(number, style: const TextStyle(color: Color(0xFF5146B8), fontSize: 9, fontWeight: FontWeight.w800))),
+          const SizedBox(width: 5),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600))),
         ],
       ),
     );
@@ -229,75 +273,36 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
 
   Widget _buildClassSelector() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.class_, color: Colors.green),
-              SizedBox(width: 8),
-              Text("Select Class", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 16),
+          _sectionHeading(Icons.school_rounded, 'Select class', 'Choose the class you are taking attendance for'),
+          const SizedBox(height: 17),
           if (_isLoadingClasses)
-            const Center(child: CircularProgressIndicator())
+            const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: Color(0xFF5146B8))))
           else if (_availableClasses.isEmpty)
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
-              child: const Column(
-                children: [
-                  Icon(Icons.warning_amber, color: Colors.orange),
-                  SizedBox(height: 8),
-                  Text("No classes found.\nPlease add students first.", textAlign: TextAlign.center, style: TextStyle(color: Colors.orange)),
-                ],
-              ),
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: const Color(0xFFFFF7E8), borderRadius: BorderRadius.circular(14)),
+              child: const Column(children: [Icon(Icons.info_outline_rounded, color: Color(0xFFB7791F), size: 26), SizedBox(height: 8), Text('No classes found', style: TextStyle(fontWeight: FontWeight.w700)), SizedBox(height: 3), Text('Add students to your school to see available classes.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12))]),
             )
           else
-            Column(
-              children: [
-                DropdownButtonFormField<String>(
-                  value: _selectedClass,
-                  hint: const Text("Select Class"),
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                    prefixIcon: const Icon(Icons.school),
-                  ),
-                  items: _availableClasses.map((className) {
-                    return DropdownMenuItem(value: className, child: Text(className));
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedClass = value;
-                      classController.text = value ?? '';
-                      if (value != null) {
-                        _loadSectionsForClass(value);
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: classController,
-                  decoration: InputDecoration(
-                    labelText: "Or Enter Class Manually",
-                    hintText: "e.g., CLASS 5",
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedClass = null;
-                    });
-                  },
-                ),
-              ],
+            DropdownButtonFormField<String>(
+              value: _selectedClass,
+              isExpanded: true,
+              hint: const Text('Select a class'),
+              decoration: _selectorDecoration('Class', Icons.menu_book_rounded),
+              items: _availableClasses.map((className) => DropdownMenuItem(value: className, child: Text(className))).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedClass = value;
+                  classController.text = value ?? '';
+                  if (value != null) _loadSectionsForClass(value);
+                });
+              },
             ),
         ],
       ),
@@ -305,65 +310,70 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
   }
 
   Widget _buildSectionSelector() {
+    final canChooseSection = _selectedClass != null && _availableSections.isNotEmpty;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.group, color: Colors.green),
-              SizedBox(width: 8),
-              Text("Select Section", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_selectedClass != null && _availableSections.isNotEmpty)
+          _sectionHeading(Icons.groups_rounded, 'Select section', 'Choose or enter the section for this class'),
+          const SizedBox(height: 17),
+          if (canChooseSection)
             DropdownButtonFormField<String>(
               value: _selectedSection,
-              hint: const Text("Select Section"),
-              decoration: InputDecoration(
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                filled: true,
-                fillColor: Colors.grey.shade50,
-                prefixIcon: const Icon(Icons.group),
-              ),
-              items: _availableSections.map((section) {
-                return DropdownMenuItem(value: section, child: Text(section));
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedSection = value;
-                  sectionController.text = value ?? '';
-                });
-              },
+              isExpanded: true,
+              hint: const Text('Select a section'),
+              decoration: _selectorDecoration('Section', Icons.group_outlined),
+              items: _availableSections.map((section) => DropdownMenuItem(value: section, child: Text('Section $section'))).toList(),
+              onChanged: (value) => setState(() {
+                _selectedSection = value;
+                sectionController.text = value ?? '';
+              }),
             )
           else
             TextFormField(
               controller: sectionController,
-              decoration: InputDecoration(
-                labelText: "Enter Section",
-                hintText: "e.g., A, B, C",
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                filled: true,
-                fillColor: Colors.grey.shade50,
-                prefixIcon: const Icon(Icons.group),
-              ),
-              onChanged: (value) {
-                setState(() {
-                  _selectedSection = null;
-                });
-              },
+              textCapitalization: TextCapitalization.characters,
+              decoration: _selectorDecoration('Section', Icons.group_outlined).copyWith(hintText: _selectedClass == null ? 'Select a class first' : 'e.g. A, B or C'),
+              onChanged: (_) => setState(() => _selectedSection = null),
             ),
+          if (_selectedClass == null) ...[
+            const SizedBox(height: 9),
+            const Text('Select a class first to load its available sections.', style: TextStyle(fontSize: 11, color: Colors.black45)),
+          ],
         ],
       ),
     );
   }
 
+  Widget _sectionHeading(IconData icon, String title, String subtitle) {
+    return Row(
+      children: [
+        Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFEFEEFC), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: const Color(0xFF5146B8), size: 21)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF252746))), const SizedBox(height: 3), Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.black54))])),
+      ],
+    );
+  }
+
+  InputDecoration _selectorDecoration(String label, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: const Color(0xFF7772B5), size: 20),
+      filled: true,
+      fillColor: const Color(0xFFF8F8FD),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E4F2))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E4F2))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF6258C9), width: 1.5)),
+    );
+  }
+
   Widget _buildRecentAttendanceCard() {
     return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
+      future:
+      FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
           .collection('attendance_summary')
@@ -383,9 +393,12 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.history, color: Colors.green),
+                  Icon(Icons.history_rounded, color: Color(0xFF5146B8)),
                   SizedBox(width: 8),
-                  Text("Recent Attendance", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(
+                    "Recent attendance",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -409,18 +422,29 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
                   }
                 }
 
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.green.shade100,
-                    child: Text(present.toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-                  ),
-                  title: Text("$className - $section"),
-                  subtitle: Text(formattedDate),
-                  trailing: Text(
-                    "${rate.toStringAsFixed(0)}%",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: rate >= 75 ? Colors.green : Colors.orange),
-                  ),
-                );
+                return Container(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    decoration: BoxDecoration(color: const Color(0xFFF8F8FD), borderRadius: BorderRadius.circular(13)),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFFEAE8FA),
+                        child: Text(
+                          present.toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ),
+                      title: Text("$className - $section"),
+                      subtitle: Text(formattedDate),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: (rate >= 75 ? const Color(0xFFE4F4EA) : const Color(0xFFFFF1DD)), borderRadius: BorderRadius.circular(20)),
+                        child: Text("${rate.toStringAsFixed(0)}%", style: TextStyle(fontWeight: FontWeight.w800, color: rate >= 75 ? const Color(0xFF5146B8) : const Color(0xFFB7791F))),
+                      ),
+                    ));
               }).toList(),
             ],
           ),
@@ -432,18 +456,18 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
   Widget _buildSubmitButton() {
     return SizedBox(
       width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: _validateAndNavigate,
+      height: 56,
+      child: ElevatedButton.icon(
+        onPressed: _isLoadingClasses ? null : _validateAndNavigate,
+        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+        label: const Text('Load students & mark attendance', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.green,
+          backgroundColor: const Color(0xFF5146B8),
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 2,
-        ),
-        child: const Text(
-          "Load Students & Mark Attendance",
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          disabledBackgroundColor: const Color(0xFFB9B5E3),
+          elevation: 3,
+          shadowColor: const Color(0xFF5146B8).withValues(alpha: 0.25),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         ),
       ),
     );
@@ -454,7 +478,7 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     String section = sectionController.text.trim().toUpperCase();
 
     if (className.isEmpty) {
-      _showErrorSnackBar("Please enter or select a class");
+      _showErrorSnackBar("Please select a class");
       return;
     }
 
@@ -466,7 +490,8 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     setState(() => _isLoadingClasses = true);
 
     try {
-      final studentsSnapshot = await FirebaseFirestore.instance
+      final studentsSnapshot =
+      await FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
           .collection('students')
@@ -479,7 +504,10 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text("No students found in $className - $section", style: const TextStyle(color: Colors.white)),
+              content: Text(
+                "No students found in $className - $section",
+                style: const TextStyle(color: Colors.white),
+              ),
               backgroundColor: Colors.orange,
               duration: const Duration(seconds: 3),
             ),
@@ -493,10 +521,12 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => MarkAttendancePage(
+            builder:
+                (_) => MarkAttendancePage(
               schoolId: widget.schoolId,
               className: className,
               section: section,
+              onBackToDashboard: widget.onBackToDashboard,
             ),
           ),
         );
@@ -504,7 +534,7 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
     } catch (e) {
       _showErrorSnackBar("Error: $e");
     } finally {
-      setState(() => _isLoadingClasses = false);
+      if (mounted) setState(() => _isLoadingClasses = false);
     }
   }
 
@@ -521,13 +551,10 @@ class _SelectClassAttendancePageState extends State<SelectClassAttendancePage> {
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFE7EEE9)),
       boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
+        BoxShadow(color: const Color(0xFF34305F).withValues(alpha: 0.045), blurRadius: 18, offset: const Offset(0, 6)),
       ],
     );
   }

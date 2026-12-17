@@ -32,25 +32,19 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
   String? _selectedClass;
   String? _selectedSection;
 
-  // Default classes as fallback
-  List<String> _availableClasses = [
-    "LKG",
-    "UKG",
-    "CLASS 1",
-    "CLASS 2",
-    "CLASS 3",
-    "CLASS 4",
-    "CLASS 5",
-    "CLASS 6",
-    "CLASS 7",
-    "CLASS 8",
-    "CLASS 9",
-    "CLASS 10",
-    "CLASS 11",
-    "CLASS 12",
-  ];
+  // Class and section options are loaded from the school's Firestore records.
+  // Create Class stores documents as <className>_<section>, with section "NA"
+  // when that class does not use sections.
+  List<String> _availableClasses = [];
+  final Map<String, List<String>> _classSections = {};
+  List<String> _availableSections = [];
 
-  List<String> _availableSections = ['A', 'B', 'C', 'D'];
+  bool get _selectedClassHasSections =>
+      _availableSections.isNotEmpty &&
+          !_availableSections.every((section) => section.toUpperCase() == 'NA');
+
+  String get _selectedClassSectionValue =>
+      _selectedClassHasSections ? (_selectedSection ?? '') : 'NA';
 
   // Default password for new parent accounts
   static const String defaultParentPassword = "Parent@123";
@@ -80,41 +74,78 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
   }
 
   Future<void> _loadAvailableClasses() async {
+    if (!mounted) return;
     setState(() => _isLoadingClasses = true);
 
     try {
-      final classesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('classes')
-              .get();
+      final classesSnapshot = await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('classes')
+          .get();
 
-      if (classesSnapshot.docs.isNotEmpty) {
-        final loadedClasses =
-            classesSnapshot.docs
-                .map((doc) {
-                  final data = doc.data();
-                  return (data['class'] ??
-                          data['className'] ??
-                          data['name'] ??
-                          '')
-                      .toString();
-                })
-                .where((name) => name.isNotEmpty)
-                .toList();
+      final Map<String, Set<String>> classSections = {};
+      for (final doc in classesSnapshot.docs) {
+        final data = doc.data();
+        final className = (data['class'] ??
+            data['className'] ??
+            data['name'] ??
+            '')
+            .toString()
+            .trim();
+        final section = (data['section'] ?? 'NA')
+            .toString()
+            .trim()
+            .toUpperCase();
 
-        if (loadedClasses.isNotEmpty) {
-          setState(() {
-            _availableClasses = loadedClasses;
-          });
-        }
+        if (className.isEmpty) continue;
+        classSections.putIfAbsent(className, () => <String>{}).add(
+          section.isEmpty ? 'NA' : section,
+        );
       }
+
+      if (!mounted) return;
+      setState(() {
+        _classSections
+          ..clear()
+          ..addAll(classSections.map(
+                (className, sections) => MapEntry(
+              className,
+              sections.toList()..sort(),
+            ),
+          ));
+        _availableClasses = _classSections.keys.toList()..sort();
+        _selectedClass = null;
+        _selectedSection = null;
+        _availableSections = [];
+        _classController.clear();
+        _sectionController.clear();
+      });
     } catch (e) {
       debugPrint('Error loading classes: $e');
+      if (mounted) {
+        _showError('Unable to load classes. Please refresh and try again.');
+      }
     } finally {
-      setState(() => _isLoadingClasses = false);
+      if (mounted) setState(() => _isLoadingClasses = false);
     }
+  }
+
+  void _onClassChanged(String? className) {
+    final sections = className == null
+        ? <String>[]
+        : List<String>.from(_classSections[className] ?? const <String>[]);
+    final actualSections = sections
+        .where((section) => section.toUpperCase() != 'NA')
+        .toList();
+
+    setState(() {
+      _selectedClass = className;
+      _classController.text = className ?? '';
+      _selectedSection = null;
+      _sectionController.text = actualSections.isEmpty ? 'NA' : '';
+      _availableSections = actualSections;
+    });
   }
 
   @override
@@ -240,12 +271,12 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
   }
 
   Widget _buildTextField(
-    TextEditingController controller,
-    String label,
-    IconData icon, {
-    TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
-  }) {
+      TextEditingController controller,
+      String label,
+      IconData icon, {
+        TextInputType keyboardType = TextInputType.text,
+        int maxLines = 1,
+      }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
@@ -299,9 +330,9 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
 
   Widget _buildClassDropdown() {
     if (_isLoadingClasses) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: const Center(
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
           child: SizedBox(
             height: 20,
             width: 20,
@@ -313,7 +344,7 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
 
     return DropdownButtonFormField<String>(
       value: _selectedClass,
-      hint: const Text("Select Class *"),
+      hint: const Text('Select Class *'),
       isExpanded: true,
       decoration: InputDecoration(
         prefixIcon: Icon(Icons.class_, color: _primaryColor, size: 20),
@@ -328,46 +359,51 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
-      items: [
-        const DropdownMenuItem<String>(
-          value: null,
-          child: Text("Select Class"),
-        ),
-        ..._availableClasses.map((className) {
-          return DropdownMenuItem<String>(
-            value: className,
-            child: Text(className),
-          );
-        }).toList(),
-      ],
-      onChanged: (value) {
-        setState(() {
-          _selectedClass = value;
-          if (value != null) {
-            _classController.text = value;
-          } else {
-            _classController.text = '';
-          }
-        });
-      },
-      validator: (value) {
-        if (_selectedClass == null && _classController.text.isEmpty) {
-          return "Please select a class";
-        }
-        return null;
-      },
+      items: _availableClasses
+          .map((className) => DropdownMenuItem<String>(
+        value: className,
+        child: Text(className),
+      ))
+          .toList(),
+      onChanged: _availableClasses.isEmpty ? null : _onClassChanged,
+      validator: (value) => value == null ? 'Please select a class' : null,
     );
   }
 
   Widget _buildSectionDropdown() {
+    if (_selectedClass == null) return const SizedBox.shrink();
+
+    // Classes created with Not Applicable (NA) do not require a section.
+    if (!_selectedClassHasSections) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F3F5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: Colors.grey.shade600, size: 20),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Sections are not applicable for this class',
+                style: TextStyle(fontSize: 13, color: Color(0xFF616161)),
+              ),
+            ),
+            const Text('NA', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+    }
+
     return DropdownButtonFormField<String>(
       value: _selectedSection,
-      hint: const Text("Select Section *"),
+      hint: const Text('Select Section *'),
       isExpanded: true,
       decoration: InputDecoration(
         prefixIcon: Icon(Icons.group, color: _primaryColor, size: 20),
@@ -382,33 +418,23 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
-      items: [
-        const DropdownMenuItem<String>(
-          value: null,
-          child: Text("Select Section"),
-        ),
-        ..._availableSections.map((section) {
-          return DropdownMenuItem<String>(value: section, child: Text(section));
-        }).toList(),
-      ],
+      items: _availableSections
+          .map((section) => DropdownMenuItem<String>(
+        value: section,
+        child: Text(section),
+      ))
+          .toList(),
       onChanged: (value) {
         setState(() {
           _selectedSection = value;
-          if (value != null) {
-            _sectionController.text = value;
-          } else {
-            _sectionController.text = '';
-          }
+          _sectionController.text = value ?? '';
         });
       },
       validator: (value) {
-        if (_selectedSection == null && _sectionController.text.isEmpty) {
-          return "Please select a section";
+        if (_selectedClassHasSections && value == null) {
+          return 'Please select a section';
         }
         return null;
       },
@@ -427,7 +453,7 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
         if (picked != null) {
           setState(() {
             _dobController.text =
-                "${picked.day}/${picked.month}/${picked.year}";
+            "${picked.day}/${picked.month}/${picked.year}";
           });
         }
       },
@@ -539,19 +565,19 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
           elevation: 2,
         ),
         child:
-            _isLoading
-                ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-                : const Text(
-                  "Create Student & Parent Account",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+        _isLoading
+            ? const SizedBox(
+          height: 20,
+          width: 20,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2,
+          ),
+        )
+            : const Text(
+          "Create Student & Parent Account",
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
@@ -567,10 +593,12 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
       return;
     }
 
-    // Get section
-    final String section = _selectedSection ?? _sectionController.text.trim();
-    if (section.isEmpty) {
-      _showError("Please select a section");
+    // Section is required only when the selected class has sections enabled.
+    final String section = _selectedClassHasSections
+        ? (_selectedSection ?? '').trim()
+        : 'NA';
+    if (_selectedClassHasSections && section.isEmpty) {
+      _showError('Please select a section');
       return;
     }
 
@@ -600,11 +628,11 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
 
       // Check if parent already exists
       final parentQuery =
-          await schoolRef
-              .collection('parents')
-              .where('email', isEqualTo: parentEmail)
-              .limit(1)
-              .get();
+      await schoolRef
+          .collection('parents')
+          .where('email', isEqualTo: parentEmail)
+          .limit(1)
+          .get();
 
       if (parentQuery.docs.isEmpty) {
         isNewParent = true;
@@ -612,9 +640,9 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
         try {
           final userCredential = await FirebaseAuth.instance
               .createUserWithEmailAndPassword(
-                email: parentEmail,
-                password: defaultParentPassword,
-              );
+            email: parentEmail,
+            password: defaultParentPassword,
+          );
           parentUid = userCredential.user!.uid;
           await userCredential.user!.sendEmailVerification();
         } catch (authError) {
@@ -661,40 +689,31 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
           .add(studentData);
 
       // Also add to class-specific collection
+      final classDocumentId = '${className}_$section';
       await schoolRef
           .collection('classes')
-          .doc(className)
+          .doc(classDocumentId)
           .collection('students')
           .doc(studentRef.id)
           .set({
-            'studentId': studentRef.id,
-            'name': _nameController.text.trim(),
-            'rollNo': _rollController.text.trim(),
-            'parentUid': parentUid,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+        'studentId': studentRef.id,
+        'name': _nameController.text.trim(),
+        'rollNo': _rollController.text.trim(),
+        'parentUid': parentUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
 
       if (mounted) {
-        String successMessage =
-            isNewParent
-                ? "Student created successfully!\n\nParent Login Details:\nEmail: $parentEmail\nPassword: $defaultParentPassword"
-                : "Student linked to existing parent successfully!";
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(successMessage, style: const TextStyle(fontSize: 13)),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 5),
-          ),
+        await _showStudentCreatedDialog(
+          email: parentEmail,
+          password: defaultParentPassword,
+          isNewParent: isNewParent,
         );
 
-        // Clear form after success
-        _clearForm();
-
-        // Wait a moment before popping
-        await Future.delayed(const Duration(seconds: 2));
+        // Keep the Add Student page open so the admin can add another student.
+        // The success dialog is dismissed by its Done button; then reset the form.
         if (mounted) {
-          Navigator.pop(context);
+          _clearForm();
         }
       }
     } catch (e) {
@@ -705,6 +724,176 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _showStudentCreatedDialog({
+    required String email,
+    required String password,
+    required bool isNewParent,
+  }) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE8F5E9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF2E7D32),
+                    size: 42,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Student Added Successfully',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF202124),
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isNewParent
+                      ? 'The student record and parent account have been created successfully.'
+                      : 'The student has been added and linked to the existing parent account.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F6F8),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'PARENT LOGIN DETAILS',
+                        style: TextStyle(
+                          color: Color(0xFF6B7280),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Email',
+                        style: TextStyle(
+                          color: Color(0xFF6B7280),
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SelectableText(
+                        email,
+                        style: const TextStyle(
+                          color: Color(0xFF202124),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (isNewParent) ...[
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Temporary Password',
+                          style: TextStyle(
+                            color: Color(0xFF6B7280),
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        SelectableText(
+                          password,
+                          style: const TextStyle(
+                            color: Color(0xFF202124),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 10),
+                        const Text(
+                          'This email belongs to an existing parent account. The existing login password remains unchanged.',
+                          style: TextStyle(
+                            color: Color(0xFF6B7280),
+                            fontSize: 11,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (isNewParent) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'The parent can change the temporary password after signing in.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2E7D32),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _clearForm() {
@@ -721,6 +910,7 @@ class _AdminAddStudentPageState extends State<AdminAddStudentPage> {
     setState(() {
       _selectedClass = null;
       _selectedSection = null;
+      _availableSections = [];
     });
   }
 
