@@ -378,406 +378,633 @@ class _AdminCreateTimetablePageState extends State<AdminCreateTimetablePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
-        title: const Text(
-          "Create Timetable",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.cyan,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => setState(() {}),
-          ),
-        ],
-      ),
-      body:
-      _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        elevation: 0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: const Color(0xFF17233D),
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildFormCard(),
-            const SizedBox(height: 20),
-            _buildExistingEntriesCard(),
+            Text(
+              'Timetable Management',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Create and manage class schedules',
+              style: TextStyle(fontSize: 11, color: Color(0xFF7B879B), fontWeight: FontWeight.w500),
+            ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              tooltip: 'Refresh',
+              onPressed: () {
+                setState(() {});
+                _loadCustomSubjects();
+                _loadPeriodTimings();
+              },
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFFF0F4FA),
+                foregroundColor: const Color(0xFF315B9B),
+              ),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFFE8EDF5)),
+        ),
       ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF142D5E), Color(0xFF2866B8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF1C4F91).withValues(alpha: 0.16),
+                        blurRadius: 22,
+                        offset: const Offset(0, 9),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: const Text(
+                                'ACADEMIC PLANNING',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  letterSpacing: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 13),
+                            const Text(
+                              'Build a smarter school day',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Assign subjects, teachers and periods with ease.',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.82),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                        ),
+                        child: const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 30),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _buildFormCard(),
+                const SizedBox(height: 20),
+                _buildExistingEntriesCard(),
+                const SizedBox(height: 28),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _professionalInputDecoration(
+      String label,
+      IconData icon, {
+        Widget? suffixIcon,
+        bool enabled = true,
+      }) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, size: 19, color: const Color(0xFF5276A8)),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: enabled ? const Color(0xFFF9FBFE) : const Color(0xFFF0F2F5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: Color(0xFFE1E8F1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: Color(0xFFE1E8F1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: Color(0xFF3478C8), width: 1.5),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: Color(0xFFE5E9EF)),
+      ),
+    );
+  }
+
+  Widget _formSectionHeading(String title, String subtitle, IconData icon) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF2FC),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, color: const Color(0xFF2866B8), size: 19),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1B2942))),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF7C899D))),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildFormCard() {
     final currentTimings = _periodTimings[selectedPeriod]!;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              "Add Timetable Entry",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-
-            // Day Selector
-            DropdownButtonFormField<String>(
-              value: selectedDay,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: "Select Day",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.calendar_today, color: Colors.cyan),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              items:
-              days
-                  .map(
-                    (day) => DropdownMenuItem(value: day, child: Text(day)),
-              )
-                  .toList(),
-              onChanged: (v) => setState(() => selectedDay = v!),
-            ),
-            const SizedBox(height: 16),
-
-            // Period Selector
-            DropdownButtonFormField<int>(
-              value: selectedPeriod,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: "Select Period",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.timer, color: Colors.cyan),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              items:
-              periods
-                  .map(
-                    (period) => DropdownMenuItem(
-                  value: period,
-                  child: Text("Period $period"),
-                ),
-              )
-                  .toList(),
-              onChanged: (v) => setState(() => selectedPeriod = v!),
-            ),
-            const SizedBox(height: 8),
-
-            // Timing Display
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.cyan.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE7ECF4)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1D3557).withValues(alpha: 0.045),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _formSectionHeading(
+            'Create timetable entry',
+            'Complete the details below to schedule a class.',
+            Icons.edit_calendar_rounded,
+          ),
+          const SizedBox(height: 22),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 650;
+              final fieldWidth = wide ? (constraints.maxWidth - 14) / 2 : constraints.maxWidth;
+              return Wrap(
+                spacing: 14,
+                runSpacing: 16,
                 children: [
-                  Icon(Icons.access_time, color: Colors.cyan.shade700),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Period Timing",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.cyan.shade700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "${currentTimings['start']} - ${currentTimings['end']}",
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.cyan.shade800,
-                          ),
-                        ),
-                      ],
+                  SizedBox(
+                    width: fieldWidth,
+                    child: DropdownButtonFormField<String>(
+                      value: selectedDay,
+                      isExpanded: true,
+                      decoration: _professionalInputDecoration('Select day', Icons.calendar_today_rounded),
+                      items: days.map((day) => DropdownMenuItem(value: day, child: Text(day))).toList(),
+                      onChanged: (v) => setState(() => selectedDay = v ?? selectedDay),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _showPeriodTimingDialog,
-                    icon: const Icon(Icons.edit, size: 16),
-                    label: const Text("Edit"),
-                    style: TextButton.styleFrom(foregroundColor: Colors.cyan),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: DropdownButtonFormField<int>(
+                      value: selectedPeriod,
+                      isExpanded: true,
+                      decoration: _professionalInputDecoration('Select period', Icons.timelapse_rounded),
+                      items: periods.map((period) => DropdownMenuItem(value: period, child: Text('Period $period'))).toList(),
+                      onChanged: (v) => setState(() => selectedPeriod = v ?? selectedPeriod),
+                    ),
                   ),
                 ],
-              ),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F6FD),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFDCE9F8)),
             ),
-            const SizedBox(height: 16),
-
-            // Subject Selector
-            DropdownButtonFormField<String>(
-              value: selectedSubject.isEmpty ? null : selectedSubject,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: "Select Subject",
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.book, color: Colors.cyan),
-                filled: true,
-                fillColor: Colors.white,
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.add_circle, color: Colors.cyan),
-                  onPressed: _showAddSubjectDialog,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+            child: Row(
+              children: [
+                const Icon(Icons.schedule_rounded, color: Color(0xFF2866B8), size: 21),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('PERIOD TIMING', style: TextStyle(fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w800, color: Color(0xFF6682A7))),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${currentTimings['start']}  –  ${currentTimings['end']}',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1D477C)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              items:
-              allSubjects
-                  .map(
-                    (subject) => DropdownMenuItem(
-                  value: subject,
-                  child: Text(subject),
+                TextButton.icon(
+                  onPressed: _showPeriodTimingDialog,
+                  icon: const Icon(Icons.edit_rounded, size: 15),
+                  label: const Text('Edit'),
+                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF2866B8)),
                 ),
-              )
-                  .toList(),
-              onChanged: (value) => setState(() => selectedSubject = value!),
+              ],
             ),
-            const SizedBox(height: 16),
-
-            // Class Selector
-            DropdownButtonFormField<String>(
-              value: selectedClass.isEmpty ? null : selectedClass,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: "Select Class",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.class_, color: Colors.cyan),
-                filled: true,
-                fillColor: Colors.white,
+          ),
+          const SizedBox(height: 20),
+          _formSectionHeading('Class details', 'Choose the class, section and subject.', Icons.menu_book_rounded),
+          const SizedBox(height: 15),
+          DropdownButtonFormField<String>(
+            value: selectedSubject.isEmpty ? null : selectedSubject,
+            isExpanded: true,
+            decoration: _professionalInputDecoration(
+              'Select subject',
+              Icons.auto_stories_rounded,
+              suffixIcon: IconButton(
+                tooltip: 'Add custom subject',
+                icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF2866B8)),
+                onPressed: _showAddSubjectDialog,
               ),
-              items:
-              classes
-                  .map(
-                    (c) =>
-                    DropdownMenuItem(value: c, child: Text("Class $c")),
-              )
-                  .toList(),
-              onChanged: (value) => setState(() => selectedClass = value!),
             ),
-            const SizedBox(height: 16),
-
-            // Section Not Applicable (NA) toggle
-            CheckboxListTile(
+            items: allSubjects.map((subject) => DropdownMenuItem(value: subject, child: Text(subject))).toList(),
+            onChanged: (value) => setState(() => selectedSubject = value ?? ''),
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            value: selectedClass.isEmpty ? null : selectedClass,
+            isExpanded: true,
+            decoration: _professionalInputDecoration('Select class', Icons.class_rounded),
+            items: classes.map((c) {
+              final label = c.toUpperCase().startsWith('CLASS ') ? c : (c == 'LKG' || c == 'UKG' ? c : 'Class $c');
+              return DropdownMenuItem(value: c, child: Text(label));
+            }).toList(),
+            onChanged: (value) {
+              setState(() {
+                selectedClass = value ?? '';
+                selectedSection = _sectionNotApplicable ? 'NA' : '';
+              });
+            },
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAFBFD),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: const Color(0xFFE8EDF4)),
+            ),
+            child: CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text(
-                "Section Not Applicable (NA)",
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                "Enable this when the selected class does not use sections.",
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+              title: const Text('Section not applicable (NA)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF263650))),
+              subtitle: const Text('Enable when this class does not use sections.', style: TextStyle(fontSize: 11, color: Color(0xFF8290A3))),
               value: _sectionNotApplicable,
-              activeColor: Colors.cyan,
+              activeColor: const Color(0xFF2866B8),
               onChanged: (checked) {
                 setState(() {
                   _sectionNotApplicable = checked ?? false;
-                  selectedSection = _sectionNotApplicable ? "NA" : "";
+                  selectedSection = _sectionNotApplicable ? 'NA' : '';
                 });
               },
             ),
-
-            // Section Selector - disabled while NA is enabled
-            DropdownButtonFormField<String>(
-              value: selectedSection.isEmpty ? null : selectedSection,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: "Select Section",
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.group, color: Colors.cyan),
-                filled: true,
-                fillColor:
-                _sectionNotApplicable ? Colors.grey.shade200 : Colors.white,
-                hintText: _sectionNotApplicable ? "Section: NA" : null,
-              ),
-              items: _sectionNotApplicable
-                  ? const [
-                DropdownMenuItem<String>(
-                  value: "NA",
-                  child: Text("Not Applicable (NA)"),
-                ),
-              ]
-                  : sections
-                  .map(
-                    (s) => DropdownMenuItem<String>(
-                  value: s,
-                  child: Text("Section $s"),
-                ),
-              )
-                  .toList(),
-              onChanged: _sectionNotApplicable
-                  ? null
-                  : (value) {
-                setState(() => selectedSection = value ?? "");
-              },
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            value: selectedSection.isEmpty ? null : selectedSection,
+            isExpanded: true,
+            decoration: _professionalInputDecoration(
+              'Select section',
+              Icons.groups_rounded,
+              enabled: !_sectionNotApplicable,
             ),
-            const SizedBox(height: 16),
-
-            // Teacher Selector
-            StreamBuilder<QuerySnapshot>(
-              stream:
-              FirebaseFirestore.instance
-                  .collection('schools')
-                  .doc(widget.schoolId)
-                  .collection('teachers')
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return DropdownButtonFormField<String>(
-                    decoration: InputDecoration(
-                      labelText: "Loading teachers...",
-                    ),
-                    items: [],
-                    onChanged: null,
-                    isExpanded: true,
-                  );
-                }
-                final teachers = snapshot.data!.docs;
-                return DropdownButtonFormField<String>(
-                  value: selectedTeacherId.isEmpty ? null : selectedTeacherId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: "Select Teacher",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person, color: Colors.cyan),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  items:
-                  teachers.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    return DropdownMenuItem(
-                      value: doc.id,
-                      child: Text(data['name'] ?? 'Unknown Teacher'),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    final doc = teachers.firstWhere((e) => e.id == value);
-                    final data = doc.data() as Map<String, dynamic>;
-                    setState(() {
-                      selectedTeacherId = value!;
-                      selectedTeacherName = data['name'] ?? '';
-                    });
-                  },
+            items: _sectionNotApplicable
+                ? const [DropdownMenuItem<String>(value: 'NA', child: Text('Not Applicable (NA)'))]
+                : sections.map((s) => DropdownMenuItem<String>(value: s, child: Text('Section $s'))).toList(),
+            onChanged: _sectionNotApplicable ? null : (value) => setState(() => selectedSection = value ?? ''),
+          ),
+          const SizedBox(height: 20),
+          _formSectionHeading('Teacher assignment', 'Select the teacher responsible for this period.', Icons.badge_rounded),
+          const SizedBox(height: 15),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('schools').doc(widget.schoolId).collection('teachers').snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF3F1), borderRadius: BorderRadius.circular(12)),
+                  child: const Text('Unable to load teachers. Please check your connection and try again.', style: TextStyle(color: Color(0xFFB54735), fontSize: 12)),
                 );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // Save Button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _saveTimetable,
-                icon: const Icon(Icons.save),
-                label: const Text("Save Timetable Entry"),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.cyan,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+              }
+              if (!snapshot.hasData) {
+                return const LinearProgressIndicator(minHeight: 2);
+              }
+              final teachers = snapshot.data!.docs;
+              final teacherExists = teachers.any((doc) => doc.id == selectedTeacherId);
+              return DropdownButtonFormField<String>(
+                value: teacherExists ? selectedTeacherId : null,
+                isExpanded: true,
+                decoration: _professionalInputDecoration('Select teacher', Icons.person_outline_rounded),
+                items: teachers.map((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return DropdownMenuItem<String>(
+                    value: doc.id,
+                    child: Text(data['name']?.toString() ?? 'Unknown Teacher', overflow: TextOverflow.ellipsis),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  final doc = teachers.firstWhere((e) => e.id == value);
+                  final data = doc.data() as Map<String, dynamic>;
+                  setState(() {
+                    selectedTeacherId = value;
+                    selectedTeacherName = data['name']?.toString() ?? '';
+                  });
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: _isLoading ? null : _saveTimetable,
+              icon: const Icon(Icons.save_rounded, size: 19),
+              label: const Text('Save timetable entry', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF245DAA),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildExistingEntriesCard() {
     if (selectedClass.isEmpty || selectedSection.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: const Center(
-            child: Text(
-              "Select a class and section to view existing entries",
-              style: TextStyle(color: Colors.grey),
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE7ECF4)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: const Color(0xFFF0F5FC), borderRadius: BorderRadius.circular(15)),
+              child: const Icon(Icons.view_list_rounded, color: Color(0xFF5276A8), size: 25),
             ),
-          ),
+            const SizedBox(height: 12),
+            const Text('Existing timetable entries', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1B2942))),
+            const SizedBox(height: 5),
+            const Text(
+              'Select a class and section above to view its scheduled periods.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Color(0xFF7C899D)),
+            ),
+          ],
         ),
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              "Existing Timetable Entries",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            StreamBuilder<QuerySnapshot>(
-              stream:
-              FirebaseFirestore.instance
-                  .collection('schools')
-                  .doc(widget.schoolId)
-                  .collection('timetable')
-                  .where('class', isEqualTo: selectedClass)
-                  .where('section', isEqualTo: selectedSection)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final entries = snapshot.data!.docs;
-                if (entries.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text("No entries found"),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE7ECF4)),
+        boxShadow: [
+          BoxShadow(color: const Color(0xFF1D3557).withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 5)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: const Color(0xFFEAF2FC), borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.view_agenda_rounded, color: Color(0xFF2866B8), size: 19),
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Existing timetable entries', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1B2942))),
+                    SizedBox(height: 2),
+                    Text('Review the periods already assigned to this class.', style: TextStyle(fontSize: 11, color: Color(0xFF7C899D))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: const Color(0xFFF0F5FC), borderRadius: BorderRadius.circular(20)),
+                child: Text(
+                  '$selectedClass • ${selectedSection == 'NA' ? 'No section' : 'Section $selectedSection'}',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF315B9B)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('schools')
+                .doc(widget.schoolId)
+                .collection('timetable')
+                .where('class', isEqualTo: selectedClass)
+                .where('section', isEqualTo: selectedSection)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Center(child: Text('Unable to load timetable entries.', style: TextStyle(color: Color(0xFFB54735)))),
+                );
+              }
+              if (!snapshot.hasData) {
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final entries = snapshot.data!.docs.toList();
+              entries.sort((a, b) {
+                final aData = a.data() as Map<String, dynamic>;
+                final bData = b.data() as Map<String, dynamic>;
+                final dayOrder = days.indexOf(aData['day']?.toString() ?? '');
+                final otherDayOrder = days.indexOf(bData['day']?.toString() ?? '');
+                final dayCompare = dayOrder.compareTo(otherDayOrder);
+                if (dayCompare != 0) return dayCompare;
+                return ((aData['period'] as num?)?.toInt() ?? 0)
+                    .compareTo((bData['period'] as num?)?.toInt() ?? 0);
+              });
+
+              if (entries.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(color: const Color(0xFFF8FAFD), borderRadius: BorderRadius.circular(14)),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.event_busy_rounded, size: 30, color: Color(0xFF9AA8BA)),
+                      SizedBox(height: 8),
+                      Text('No timetable entries yet', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF526176))),
+                      SizedBox(height: 3),
+                      Text('Newly created periods will appear here.', style: TextStyle(fontSize: 11, color: Color(0xFF8A96A8))),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: entries.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 9),
+                itemBuilder: (context, index) {
+                  final doc = entries[index];
+                  final data = doc.data() as Map<String, dynamic>;
+                  final day = data['day']?.toString() ?? 'Day';
+                  final period = data['period']?.toString() ?? '-';
+                  final timing = '${data['startTime'] ?? ''} – ${data['endTime'] ?? ''}';
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAFBFD),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFEBEFF5)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _getDayColor(day).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(period, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _getDayColor(day))),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('$day  •  Period $period', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF263650))),
+                              const SizedBox(height: 3),
+                              Text(data['subject']?.toString() ?? 'Subject not set', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF526176))),
+                              const SizedBox(height: 3),
+                              Text('${data['teacherName'] ?? 'Teacher not assigned'}  ·  $timing', style: const TextStyle(fontSize: 10, color: Color(0xFF8793A5)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete timetable entry',
+                          onPressed: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                title: const Text('Delete timetable entry?'),
+                                content: const Text('This entry will be removed from the class timetable.'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42318)),
+                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              await _deleteEntry(doc.id);
+                            }
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB54735), size: 21),
+                        ),
+                      ],
                     ),
                   );
-                }
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, __) => const Divider(),
-                  itemBuilder: (context, index) {
-                    final data = entries[index].data() as Map<String, dynamic>;
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: _getDayColor(data['day']),
-                        child: Text(data['period']?.toString() ?? ''),
-                      ),
-                      title: Text("${data['day']} - Period ${data['period']}"),
-                      subtitle: Text(
-                        "${data['subject']} | ${data['teacherName']}",
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () => _deleteEntry(entries[index].id),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ],
-        ),
+                },
+              );
+            },
+          ),
+        ],
       ),
     );
   }

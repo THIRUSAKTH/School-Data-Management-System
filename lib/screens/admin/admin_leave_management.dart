@@ -1,3 +1,4 @@
+
 // lib/screens/admin/admin_leave_management.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -58,35 +59,80 @@ class _AdminLeaveManagementState extends State<AdminLeaveManagement>
 
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF172B4D);
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
-        backgroundColor: AppConfig.primaryColor,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: navy,
         elevation: 0,
-        title: const Text('Leave Requests',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18)),
-        centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            color: AppConfig.primaryColor,
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: Colors.white,
-              indicatorWeight: 3,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white54,
-              labelStyle:           const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
-              tabs: _tabs.map((t) => Tab(text: t.label)).toList(),
+        surfaceTintColor: Colors.white,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Leave Management',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: navy)),
+            SizedBox(height: 2),
+            Text('Review and manage staff leave requests',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFF8290A5))),
+          ],
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F4FA),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.event_available_rounded, size: 17, color: Color(0xFF526783)),
+                SizedBox(width: 6),
+                Text('Staff', style: TextStyle(color: Color(0xFF526783), fontWeight: FontWeight.w700, fontSize: 12)),
+              ],
             ),
           ),
-        ),
+        ],
       ),
       body: Column(
         children: [
           _SummaryStrip(leaveCol: _leaveCol),
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: const Color(0xFFE8EDF5)),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: false,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: navy,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: const Color(0xFF718096),
+              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              tabs: _tabs.map((t) => Tab(
+                height: 42,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(t.icon, size: 15),
+                    const SizedBox(width: 5),
+                    Text(t.label),
+                  ],
+                ),
+              )).toList(),
+            ),
+          ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -103,6 +149,7 @@ class _AdminLeaveManagementState extends State<AdminLeaveManagement>
       ),
     );
   }
+
 }
 
 // ── Live summary strip
@@ -115,30 +162,54 @@ class _SummaryStrip extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: leaveCol.snapshots(),
       builder: (context, snapshot) {
-        final docs     = snapshot.data?.docs ?? [];
-        final pending  = docs.where((d) => d['status'] == 'pending').length;
-        final approved = docs.where((d) => d['status'] == 'approved').length;
-        final rejected = docs.where((d) => d['status'] == 'rejected').length;
-        final total    = docs.length;
-
+        final docs = snapshot.data?.docs ?? [];
+        final pending = docs.where((d) => (d.data() as Map<String, dynamic>)['status'] == 'pending').length;
+        final approved = docs.where((d) => (d.data() as Map<String, dynamic>)['status'] == 'approved').length;
+        final rejected = docs.where((d) => (d.data() as Map<String, dynamic>)['status'] == 'rejected').length;
         return Container(
-          color: AppConfig.primaryColor,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-          child: Row(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE8EDF5)),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF20365C).withOpacity(0.045), blurRadius: 18, offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StatChip(count: total,    label: 'Total',    color: Colors.white),
-              const SizedBox(width: 8),
-              _StatChip(count: pending,  label: 'Pending',  color: const Color(0xFFFFE4A0)),
-              const SizedBox(width: 8),
-              _StatChip(count: approved, label: 'Approved', color: const Color(0xFFB9F5E0)),
-              const SizedBox(width: 8),
-              _StatChip(count: rejected, label: 'Rejected', color: const Color(0xFFFFD0D0)),
+              const Padding(
+                padding: EdgeInsets.only(left: 2, bottom: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.insights_rounded, size: 18, color: Color(0xFF526783)),
+                    SizedBox(width: 8),
+                    Text('Request overview', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF243B5A))),
+                    Spacer(),
+                    Text('LIVE', style: TextStyle(fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF299D78))),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  _StatChip(count: docs.length, label: 'Total', color: const Color(0xFF4776C7)),
+                  const SizedBox(width: 8),
+                  _StatChip(count: pending, label: 'Pending', color: const Color(0xFFE59A35)),
+                  const SizedBox(width: 8),
+                  _StatChip(count: approved, label: 'Approved', color: const Color(0xFF299D78)),
+                  const SizedBox(width: 8),
+                  _StatChip(count: rejected, label: 'Rejected', color: const Color(0xFFD65C65)),
+                ],
+              ),
             ],
           ),
         );
       },
     );
   }
+
 }
 
 class _StatChip extends StatelessWidget {
@@ -150,19 +221,27 @@ class _StatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      constraints: const BoxConstraints(minHeight: 68),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(10),
+        color: color.withOpacity(0.075),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.16)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$count', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16)),
-          Text(label,    style: TextStyle(color: color.withOpacity(0.9), fontSize: 10, fontWeight: FontWeight.w500)),
+          Text('$count', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 19)),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+          ),
         ],
       ),
     ),
   );
+
 }
 
 // ── Leave list per tab
@@ -595,9 +674,9 @@ class _LeaveCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEDF2F7)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+        boxShadow: [BoxShadow(color: const Color(0xFF20365C).withOpacity(0.045), blurRadius: 18, offset: const Offset(0, 5))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,12 +684,12 @@ class _LeaveCard extends StatelessWidget {
 
           // ── Header
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 13),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 CircleAvatar(
-                  radius: 22,
+                  radius: 24,
                   backgroundColor: _typeColor.withOpacity(0.12),
                   child: Text(
                     teacherName.isNotEmpty ? teacherName[0].toUpperCase() : 'T',
@@ -623,7 +702,7 @@ class _LeaveCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(teacherName,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: Color(0xFF1A202C))),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF172B4D))),
                       if (teacherClass.isNotEmpty || teacherSubj.isNotEmpty)
                         Text(
                           [teacherClass, teacherSubj].where((s) => s.isNotEmpty).join(' • '),
@@ -657,7 +736,7 @@ class _LeaveCard extends StatelessWidget {
 
           // ── Details
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

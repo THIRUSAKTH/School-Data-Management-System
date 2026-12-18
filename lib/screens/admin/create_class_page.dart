@@ -272,6 +272,55 @@ class _CreateClassPageState extends State<CreateClassPage> {
     );
   }
 
+  static const Color _primary = Color(0xFF243B73);
+  static const Color _accent = Color(0xFF3B65C9);
+  static const Color _pageBg = Color(0xFFF4F6FB);
+  static const Color _ink = Color(0xFF17233D);
+  static const Color _muted = Color(0xFF718096);
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    String? hint,
+    required IconData icon,
+    String? helper,
+    String? error,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      errorText: error,
+      prefixIcon: Icon(icon, color: _muted, size: 20),
+      filled: true,
+      fillColor: const Color(0xFFFAFBFE),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE4E9F2))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE4E9F2))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _accent, width: 1.6)),
+      disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE9EDF4))),
+    );
+  }
+
+  Widget _sectionHeading(String title, String subtitle, IconData icon) {
+    return Row(children: [
+      Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFEDF2FF), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: _accent, size: 21)),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(fontSize: 12, color: _muted)),
+      ])),
+    ]);
+  }
+
+  Widget _surfaceCard({required Widget child, EdgeInsets padding = const EdgeInsets.all(22)}) {
+    return Container(width: double.infinity, padding: padding, decoration: BoxDecoration(
+      color: Colors.white, borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: const Color(0xFFE9EDF4)),
+      boxShadow: [BoxShadow(color: const Color(0xFF182B50).withValues(alpha: 0.045), blurRadius: 22, offset: const Offset(0, 8))],
+    ), child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isValid = _classController.text.trim().isNotEmpty &&
@@ -281,511 +330,215 @@ class _CreateClassPageState extends State<CreateClassPage> {
         !_isDuplicate;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: _pageBg,
       appBar: AppBar(
-        title: const Text(
-          "Create New Class",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: _ink,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 20,
+        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Create Class', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
+          SizedBox(height: 2),
+          Text('Set up a class and assign its teacher', style: TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w400)),
+        ]),
         actions: [
           IconButton(
-            icon: const Icon(Icons.list_alt_rounded),
-            tooltip: 'All Classes / Class Management',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (context) =>
-                      ClassManagementPage(schoolId: widget.schoolId),
-                ),
-              );
-            },
+            tooltip: 'Class management',
+            style: IconButton.styleFrom(backgroundColor: const Color(0xFFF1F4FA), foregroundColor: _primary),
+            icon: const Icon(Icons.view_list_rounded, size: 20),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClassManagementPage(schoolId: widget.schoolId))),
           ),
+          const SizedBox(width: 8),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh classes',
+            style: IconButton.styleFrom(backgroundColor: const Color(0xFFF1F4FA), foregroundColor: _primary),
+            icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: _loadExistingClasses,
-            tooltip: "Refresh",
           ),
+          const SizedBox(width: 12),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 32),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _buildHeaderCard(),
             const SizedBox(height: 20),
             _buildFormCard(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             _buildInfoCard(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             _buildCreateButton(isValid),
-          ],
+            const SizedBox(height: 8),
+            const Center(child: Text('You can add another class after saving this one.', style: TextStyle(fontSize: 11, color: _muted))),
+          ]),
         ),
-      ),
+      ))),
     );
   }
 
   Widget _buildHeaderCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(23),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purple],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.deepPurple.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        gradient: const LinearGradient(colors: [_primary, Color(0xFF365DB0)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: _primary.withValues(alpha: 0.20), blurRadius: 20, offset: const Offset(0, 8))],
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.add_comment,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Add New Class",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "Create a new class with section and assign teacher",
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: Row(children: [
+        Container(width: 54, height: 54, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(17), border: Border.all(color: Colors.white.withValues(alpha: 0.18))), child: const Icon(Icons.school_rounded, color: Colors.white, size: 28)),
+        const SizedBox(width: 16),
+        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Build your classroom', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6),
+          Text('Add class details, choose a section and optionally assign a class teacher.', style: TextStyle(color: Color(0xFFE2E9FA), fontSize: 12, height: 1.45)),
+        ])),
+      ]),
     );
   }
 
   Widget _buildFormCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Class Information",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Pre KG, LKG and UKG do not require a class-name format.
-          if (!_isEarlyYearsClass) ...[
-            // Class Name Format Selector
-            DropdownButtonFormField<String>(
-              value: _selectedNameFormat,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'Class Name Format *',
-                helperText: 'Choose one format and use it consistently.',
-                prefixIcon: const Icon(
-                  Icons.rule,
-                  color: Colors.deepPurple,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: Colors.deepPurple,
-                    width: 2,
-                  ),
-                ),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'Grade 10', child: Text('Grade 10')),
-                DropdownMenuItem(value: 'Class 10', child: Text('Class 10')),
-                DropdownMenuItem(value: '10', child: Text('10')),
-                DropdownMenuItem(value: '10th Std', child: Text('10th Std')),
-                DropdownMenuItem(value: 'Class X', child: Text('Class X')),
-                DropdownMenuItem(value: 'Other', child: Text('Other (Custom name)')),
-              ],
-              onChanged: (value) {
-                setState(() {
-                  _selectedNameFormat = value;
-                });
-                _checkDuplicate();
-              },
-            ),
-            const SizedBox(height: 16),
+    return _surfaceCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionHeading('Class information', 'Enter the details used to identify this class.', Icons.edit_note_rounded),
+      const SizedBox(height: 24),
+      if (!_isEarlyYearsClass) ...[
+        DropdownButtonFormField<String>(
+          value: _selectedNameFormat,
+          isExpanded: true,
+          decoration: _fieldDecoration(label: 'Class name format *', hint: 'Choose a naming convention', icon: Icons.rule_rounded, helper: 'Use one consistent format throughout your school.'),
+          items: const [
+            DropdownMenuItem(value: 'Grade 10', child: Text('Grade 10')),
+            DropdownMenuItem(value: 'Class 10', child: Text('Class 10')),
+            DropdownMenuItem(value: '10', child: Text('10')),
+            DropdownMenuItem(value: '10th Std', child: Text('10th Std')),
+            DropdownMenuItem(value: 'Class X', child: Text('Class X')),
+            DropdownMenuItem(value: 'Other', child: Text('Other (Custom name)')),
           ],
-
-          // Class Name Field
-          TextField(
-            controller: _classController,
-            onChanged: (_) => _checkDuplicate(),
-            decoration: InputDecoration(
-              labelText: "Class Name *",
-              hintText: _isEarlyYearsClass
-                  ? "Enter Pre KG, LKG or UKG"
-                  : "Enter a name matching the selected format",
-              prefixIcon: const Icon(Icons.class_, color: Colors.deepPurple),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-              ),
-              errorText: _isDuplicate
-                  ? "Class already exists"
-                  : _classNameFormatError,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Section Field
-          TextField(
-            controller: _sectionController,
-            enabled: !_sectionNotApplicable,
-            onChanged: (_) => _checkDuplicate(),
-            decoration: InputDecoration(
-              labelText: "Section *",
-              hintText: "e.g., A, B, C (or choose NA below)",
-              prefixIcon: const Icon(Icons.group, color: Colors.deepPurple),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 8),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _sectionNotApplicable,
-            activeColor: Colors.deepPurple,
-            title: const Text(
-              'Not Applicable (NA)',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text(
-              'Choose this if the class does not use sections.',
-              style: TextStyle(fontSize: 11),
-            ),
-            onChanged: (value) {
-              setState(() {
-                _sectionNotApplicable = value ?? false;
-                if (_sectionNotApplicable) {
-                  _sectionController.text = 'NA';
-                } else {
-                  _sectionController.clear();
-                }
-              });
-              _checkDuplicate();
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Room Number Field
-          TextField(
-            controller: _roomNoController,
-            decoration: InputDecoration(
-              labelText: "Room Number (Optional)",
-              hintText: "e.g., 101, Ground Floor",
-              prefixIcon: const Icon(Icons.meeting_room, color: Colors.deepPurple),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Class Teacher Dropdown
-          const Text(
-            "Assign Class Teacher (Optional)",
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildTeacherDropdown(),
-
-          // Preview Section
-          if (_classController.text.isNotEmpty && _sectionController.text.isNotEmpty && !_isDuplicate)
-            Container(
-              margin: const EdgeInsets.only(top: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.deepPurple.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.deepPurple.shade200),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.preview, color: Colors.deepPurple),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Class ID Preview",
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                        Text(
-                          "${_classController.text.trim()}_${_sectionNotApplicable ? 'NA' : _sectionController.text.trim().toUpperCase()}",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
+          onChanged: (value) { setState(() => _selectedNameFormat = value); _checkDuplicate(); },
+        ),
+        const SizedBox(height: 17),
+      ],
+      TextField(
+        controller: _classController,
+        onChanged: (_) => _checkDuplicate(),
+        decoration: _fieldDecoration(
+          label: 'Class name *',
+          hint: _isEarlyYearsClass ? 'Enter Pre KG, LKG or UKG' : 'Example: Grade 10',
+          icon: Icons.class_rounded,
+          error: _isDuplicate ? 'This class and section already exist.' : _classNameFormatError,
+        ),
       ),
-    );
+      const SizedBox(height: 17),
+      TextField(
+        controller: _sectionController,
+        enabled: !_sectionNotApplicable,
+        onChanged: (_) => _checkDuplicate(),
+        decoration: _fieldDecoration(label: 'Section *', hint: 'Example: A, B or C', icon: Icons.groups_rounded, helper: 'Choose Not Applicable if this class has no sections.'),
+      ),
+      const SizedBox(height: 7),
+      Container(
+        decoration: BoxDecoration(color: const Color(0xFFF7F9FD), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE9EDF4))),
+        child: CheckboxListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _sectionNotApplicable,
+          activeColor: _accent,
+          title: const Text('Section not applicable (NA)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink)),
+          subtitle: const Text('Save this class with the section value NA.', style: TextStyle(fontSize: 11, color: _muted)),
+          onChanged: (value) {
+            setState(() {
+              _sectionNotApplicable = value ?? false;
+              if (_sectionNotApplicable) { _sectionController.text = 'NA'; } else { _sectionController.clear(); }
+            });
+            _checkDuplicate();
+          },
+        ),
+      ),
+      const SizedBox(height: 17),
+      TextField(controller: _roomNoController, decoration: _fieldDecoration(label: 'Room number (optional)', hint: 'Example: 101 or Ground Floor', icon: Icons.meeting_room_outlined)),
+      const SizedBox(height: 24),
+      _sectionHeading('Class teacher', 'Assign a teacher now or leave this for later.', Icons.person_pin_circle_outlined),
+      const SizedBox(height: 14),
+      _buildTeacherDropdown(),
+      if (_classController.text.trim().isNotEmpty && (_sectionNotApplicable || _sectionController.text.trim().isNotEmpty) && !_isDuplicate) ...[
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(color: const Color(0xFFEEF3FF), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFD9E3FF))),
+          child: Row(children: [
+            const Icon(Icons.check_circle_outline_rounded, color: _accent),
+            const SizedBox(width: 11),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Class ID preview', style: TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text('${_classController.text.trim()}_${_sectionNotApplicable ? 'NA' : _sectionController.text.trim().toUpperCase()}', style: const TextStyle(fontSize: 14, color: _primary, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
+            ])),
+          ]),
+        ),
+      ],
+    ]));
   }
 
   Widget _buildTeacherDropdown() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('teachers')
-          .snapshots(),
+      stream: FirebaseFirestore.instance.collection('schools').doc(widget.schoolId).collection('teachers').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
         }
-
         if (snapshot.hasError) {
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.error_outline, color: Colors.red),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    "Error loading teachers",
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          );
+          return _noticeBox('Unable to load teachers. Please try again.', Icons.error_outline_rounded, const Color(0xFFFFF1F0), const Color(0xFFB9382E));
         }
-
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.warning, color: Colors.orange),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    "No teachers available. Please add teachers first.",
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          );
+          return _noticeBox('No teachers available. You can assign a class teacher later.', Icons.info_outline_rounded, const Color(0xFFFFF7E8), const Color(0xFF9A6500));
         }
-
         final teachers = snapshot.data!.docs;
-
+        final validIds = teachers.map((doc) => doc.id).toSet();
+        final selectedValue = validIds.contains(_selectedClassTeacher) ? _selectedClassTeacher : null;
         return DropdownButtonFormField<String>(
-          value: _selectedClassTeacher,
-          hint: const Text("Select Class Teacher (Optional)"),
+          value: selectedValue,
+          hint: const Text('Select class teacher (optional)'),
           isExpanded: true,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey.shade300),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
-            ),
-            prefixIcon: const Icon(Icons.person, color: Colors.deepPurple),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
+          decoration: _fieldDecoration(label: 'Class teacher', hint: 'Choose a teacher', icon: Icons.person_outline_rounded),
           items: [
-            const DropdownMenuItem<String>(
-              value: null,
-              child: Text("None"),
-            ),
+            const DropdownMenuItem<String>(value: null, child: Text('None')),
             ...teachers.map((doc) {
               final teacherData = doc.data() as Map<String, dynamic>;
-              return DropdownMenuItem<String>(
-                value: doc.id,
-                child: Text(teacherData['name'] ?? 'Unknown'),
-              );
-            }).toList(),
+              return DropdownMenuItem<String>(value: doc.id, child: Text((teacherData['name'] ?? 'Unknown').toString(), overflow: TextOverflow.ellipsis));
+            }),
           ],
-          onChanged: (value) {
-            setState(() {
-              _selectedClassTeacher = value;
-            });
-          },
+          onChanged: (value) => setState(() => _selectedClassTeacher = value),
         );
       },
     );
   }
 
+  Widget _noticeBox(String message, IconData icon, Color background, Color foreground) {
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14)), child: Row(children: [Icon(icon, color: foreground, size: 20), const SizedBox(width: 10), Expanded(child: Text(message, style: TextStyle(color: foreground, fontSize: 12, height: 1.4)))]));
+  }
+
   Widget _buildInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.shade200),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(Icons.info_outline, color: Colors.blue.shade700, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Important Note",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "• Class ID will be generated automatically\n• Class Teacher can be assigned later\n• You can add subject teachers after creation",
-                  style: TextStyle(fontSize: 11, color: Colors.blue.shade700),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return _surfaceCard(padding: const EdgeInsets.all(18), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0xFFEFF4FF), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.lightbulb_outline_rounded, color: _accent)),
+      const SizedBox(width: 13),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Good to know', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _ink)),
+        SizedBox(height: 6),
+        Text('• A unique class ID is generated automatically.\n• You can assign a class teacher later.\n• Subject teachers can be added after class creation.', style: TextStyle(fontSize: 11, height: 1.65, color: _muted)),
+      ])),
+    ]));
   }
 
   Widget _buildCreateButton(bool isValid) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: _isLoading || !isValid ? null : _createClass,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepPurple,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          elevation: 2,
-        ),
-        child: _isLoading
-            ? const SizedBox(
-          height: 20,
-          width: 20,
-          child: CircularProgressIndicator(
-            color: Colors.white,
-            strokeWidth: 2,
-          ),
-        )
-            : const Text(
-          "Create Class",
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
+    return SizedBox(width: double.infinity, height: 56, child: ElevatedButton.icon(
+      onPressed: _isLoading || !isValid ? null : _createClass,
+      icon: _isLoading ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.add_rounded, size: 22),
+      label: Text(_isLoading ? 'Creating class...' : 'Create class', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+      style: ElevatedButton.styleFrom(backgroundColor: _primary, disabledBackgroundColor: const Color(0xFFB9C3D7), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+    ));
   }
 }

@@ -239,12 +239,23 @@ class _AdminLeaveApprovalScreenState extends State<AdminLeaveApprovalScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A3C6E),
+        backgroundColor: const Color(0xFF142F55),
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Text('Leave Requests',
-            style: TextStyle(fontWeight: FontWeight.w600)),
-        centerTitle: true,
+        scrolledUnderElevation: 0,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Leave Management',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+            SizedBox(height: 2),
+            Text('Review and manage staff leave requests',
+                style: TextStyle(fontSize: 11, color: Colors.white70,
+                    fontWeight: FontWeight.w400)),
+          ],
+        ),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
@@ -267,7 +278,64 @@ class _AdminLeaveApprovalScreenState extends State<AdminLeaveApprovalScreen>
           ],
         ),
       )
-          : _buildLeaveList(),
+          : Column(
+        children: [
+          _buildOverviewBanner(),
+          Expanded(child: _buildLeaveList()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverviewBanner() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1A3C6E), Color(0xFF2864A8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1A3C6E).withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.event_available_rounded,
+                color: Colors.white, size: 25),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Staff Leave Overview',
+                    style: TextStyle(color: Colors.white,
+                        fontSize: 16, fontWeight: FontWeight.w800)),
+                SizedBox(height: 4),
+                Text('Track applications and take timely action.',
+                    style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+          const Icon(Icons.shield_outlined, color: Colors.white70, size: 23),
+        ],
+      ),
     );
   }
 
@@ -337,8 +405,10 @@ class _AdminLeaveApprovalScreenState extends State<AdminLeaveApprovalScreen>
                 final status = data['status'] ?? 'Pending';
                 final appliedAt = _parseDate(data['appliedAt']);
 
-                final displayStatus = status.toString().substring(0, 1).toUpperCase() +
-                    status.toString().substring(1);
+                final statusText = status.toString();
+                final displayStatus = statusText.isEmpty
+                    ? 'Pending'
+                    : statusText[0].toUpperCase() + statusText.substring(1);
 
                 return Container(
                   decoration: BoxDecoration(

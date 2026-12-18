@@ -1,11 +1,10 @@
-import 'dart:io';
+
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 class SchoolSettingsPage extends StatefulWidget {
   final String schoolId;
@@ -61,7 +60,7 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
   }
 
   Future<void> _loadSchoolData() async {
-    setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoading = true);
 
     try {
       final doc =
@@ -81,13 +80,13 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
         _establishedYearController.text = data['establishedYear'] ?? "";
         _principalNameController.text = data['principalName'] ?? "";
         _logoUrl = data['logoUrl'] ?? "";
-        _schoolCode =
-            data['schoolCode'] ?? "SCH${widget.schoolId.substring(0, 4)}";
+        _schoolCode = data['schoolCode'] ??
+            'SCH${widget.schoolId.substring(0, widget.schoolId.length < 4 ? widget.schoolId.length : 4)}';
       }
     } catch (e) {
       _showError("Error loading school data: $e");
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -125,18 +124,12 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
                         imageQuality: 80,
                       );
                       if (picked != null) {
-                        if (isWeb) {
-                          final bytes = await picked.readAsBytes();
-                          setState(() {
-                            _webImageBytes = bytes;
-                            _selectedImage = picked;
-                          });
-                        } else {
-                          setState(() {
-                            _selectedImage = picked;
-                            _webImageBytes = null;
-                          });
-                        }
+                        final bytes = await picked.readAsBytes();
+                        if (!mounted) return;
+                        setState(() {
+                          _webImageBytes = bytes;
+                          _selectedImage = picked;
+                        });
                       }
                     },
                   ),
@@ -151,18 +144,12 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
                       imageQuality: 80,
                     );
                     if (picked != null) {
-                      if (isWeb) {
-                        final bytes = await picked.readAsBytes();
-                        setState(() {
-                          _webImageBytes = bytes;
-                          _selectedImage = picked;
-                        });
-                      } else {
-                        setState(() {
-                          _selectedImage = picked;
-                          _webImageBytes = null;
-                        });
-                      }
+                      final bytes = await picked.readAsBytes();
+                      if (!mounted) return;
+                      setState(() {
+                        _webImageBytes = bytes;
+                        _selectedImage = picked;
+                      });
                     }
                   },
                 ),
@@ -211,57 +198,73 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
     );
   }
 
-  /// ✅ UPLOAD LOGO - Handles both web and mobile
+  /// Uploads the selected logo and creates the school document if it is missing.
+  /// readAsBytes + putData works on both Flutter Web and mobile.
   Future<void> _uploadLogo() async {
-    if (_selectedImage == null && _webImageBytes == null) {
+    if (_selectedImage == null) {
       _showError("Please select an image first");
       return;
     }
 
+    if (!mounted) return;
     setState(() => _isUploading = true);
 
     try {
+      final imageBytes = _webImageBytes ?? await _selectedImage!.readAsBytes();
+      // Keep the original extension and MIME type so the browser can decode
+      // JPEG/PNG/WebP files correctly after they are uploaded.
+      final originalName = _selectedImage!.name;
+      final extension = originalName.contains('.')
+          ? originalName.split('.').last.toLowerCase()
+          : 'jpg';
+      final contentType = _selectedImage!.mimeType ??
+          (extension == 'png'
+              ? 'image/png'
+              : extension == 'webp'
+              ? 'image/webp'
+              : extension == 'gif'
+              ? 'image/gif'
+              : 'image/jpeg');
       final fileName =
-          '${widget.schoolId}_${DateTime.now().millisecondsSinceEpoch}.png';
-      final ref = FirebaseStorage.instance
+          '${widget.schoolId}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final storageRef = FirebaseStorage.instance
           .ref()
           .child('school_logos')
           .child(fileName);
 
-      if (isWeb && _webImageBytes != null) {
-        await ref.putData(_webImageBytes!);
-      } else if (_selectedImage != null) {
-        final file = File(_selectedImage!.path);
-        await ref.putFile(file);
-      } else {
-        throw Exception("No image data available");
-      }
-
-      final url = await ref.getDownloadURL();
+      await storageRef.putData(
+        imageBytes,
+        SettableMetadata(contentType: contentType),
+      );
+      final url = await storageRef.getDownloadURL();
 
       await FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
-          .update({"logoUrl": url, "updatedAt": FieldValue.serverTimestamp()});
+          .set({
+        'logoUrl': url,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
+      if (!mounted) return;
       setState(() {
         _logoUrl = url;
         _selectedImage = null;
-        _webImageBytes = null;
+        // Retain the uploaded bytes for an immediate, reliable preview.
+        // The saved download URL is loaded again when this page is reopened.
+        _webImageBytes = imageBytes;
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Logo uploaded successfully"),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Logo uploaded successfully"),
+          backgroundColor: Colors.green,
+        ),
+      );
     } catch (e) {
       _showError("Error uploading logo: $e");
     } finally {
-      setState(() => _isUploading = false);
+      if (mounted) setState(() => _isUploading = false);
     }
   }
 
@@ -288,7 +291,7 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
       await FirebaseFirestore.instance
           .collection('schools')
           .doc(widget.schoolId)
-          .update(schoolData);
+          .set(schoolData, SetOptions(merge: true));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -302,7 +305,7 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
     } catch (e) {
       _showError("Error saving school details: $e");
     } finally {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -318,20 +321,13 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
 
   /// ✅ Get image provider for display - Properly handles null
   ImageProvider? _getImageProvider() {
-    if (isWeb && _webImageBytes != null) {
+    if (_webImageBytes != null) {
       return MemoryImage(_webImageBytes!);
     }
-    if (_selectedImage != null && !isWeb) {
-      return FileImage(File(_selectedImage!.path));
-    }
-    if (_logoUrl.isNotEmpty) {
-      // Add error handling for NetworkImage
-      return NetworkImage(
-        _logoUrl,
-        headers: {
-          'Accept': 'image/*',
-        },
-      );
+    if (_logoUrl.trim().isNotEmpty) {
+      // Do not add custom headers here: they can trigger CORS/preflight
+      // failures when Firebase Storage images are displayed on Flutter Web.
+      return NetworkImage(_logoUrl.trim());
     }
     return null;
   }
@@ -339,121 +335,60 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: Color(0xFFF5F7FC),
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FC),
       appBar: AppBar(
         title: const Text(
-          "School Settings",
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'School Settings',
+          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3),
         ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        centerTitle: false,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF172554),
         elevation: 0,
+        surfaceTintColor: Colors.white,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadSchoolData,
-            tooltip: "Refresh",
+            tooltip: 'Refresh school details',
+            onPressed: _isSaving || _isUploading ? null : _loadSchoolData,
+            icon: const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _buildLogoSecion(),
-            const SizedBox(height: 20),
-            _buildSchoolInfoCard(),
-            const SizedBox(height: 20),
-            _buildContactInfoCard(),
-            const SizedBox(height: 20),
-            _buildAdditionalInfoCard(),
-            const SizedBox(height: 24),
-            _buildSaveButton(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============= FIXED: Logo section with proper CircleAvatar usage =============
-
-  Widget _buildLogoSecion() {
-    final imageProvider = _getImageProvider();
-    final hasImage = imageProvider != null;
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: _cardDecoration(),
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: _pickLogo,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Stack(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1050),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ✅ FIXED: Use Container when no image, CircleAvatar when image exists
-                  if (imageProvider != null)
-                    CircleAvatar(
-                      radius: 65,
-                      backgroundColor: Colors.grey.shade200,
-                      backgroundImage: imageProvider,
-                      onBackgroundImageError: (_, __) {
-                        // If image fails to load, clear the URL
-                        if (_logoUrl.isNotEmpty) {
-                          setState(() {
-                            _logoUrl = "";
-                          });
-                        }
-                      },
-                    )
-                  else
-                    Container(
-                      width: 130,
-                      height: 130,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.grey.shade200,
-                      ),
-                      child: Icon(
-                        Icons.add_photo_alternate,
-                        size: 45,
-                        color: Colors.grey.shade400,
-                      ),
-                    ),
-                  // Edit icon overlay
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.edit,
-                        size: 16,
-                        color: Colors.blue,
+                  _buildPageHeader(),
+                  const SizedBox(height: 22),
+                  _buildLogoSecion(),
+                  const SizedBox(height: 18),
+                  _buildSchoolInfoCard(),
+                  const SizedBox(height: 18),
+                  _buildContactInfoCard(),
+                  const SizedBox(height: 18),
+                  _buildAdditionalInfoCard(),
+                  const SizedBox(height: 26),
+                  _buildSaveButton(),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Text(
+                      'Your school information is securely stored.',
+                      style: TextStyle(
+                        color: Colors.blueGrey.shade400,
+                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -461,160 +396,322 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            _selectedImage != null || _webImageBytes != null
-                ? "New logo selected - tap upload to save"
-                : (_logoUrl.isNotEmpty
-                ? "Tap to change logo"
-                : "Tap to add logo"),
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPageHeader() {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF172554), Color(0xFF2563EB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1D4ED8).withValues(alpha: 0.16),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
-          if (_selectedImage != null || _webImageBytes != null) ...[
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 52,
+            width: 52,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+            ),
+            child: const Icon(Icons.tune_rounded, color: Colors.white, size: 27),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ElevatedButton.icon(
+                Text(
+                  'Manage your school',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Update your school profile, contact details and branding.',
+                  style: TextStyle(
+                    color: Color(0xFFDCE8FF),
+                    height: 1.35,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogoSecion() {
+    final imageProvider = _getImageProvider();
+    // Uploaded preview bytes may be retained for immediate display; only a
+    // newly picked XFile should show the Upload/Cancel actions.
+    final hasPendingImage = _selectedImage != null;
+
+    return _settingsCard(
+      icon: Icons.verified_rounded,
+      title: 'School Branding',
+      subtitle: 'Keep your school identity recognisable across the app.',
+      child: Column(
+        children: [
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: _isUploading ? null : _pickLogo,
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F9FE),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE5EAF4)),
+              ),
+              child: Column(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 124,
+                        height: 124,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFFDCE6F8),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.10),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: imageProvider != null
+                              ? Image(
+                            image: imageProvider,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _logoPlaceholder(),
+                          )
+                              : _logoPlaceholder(),
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 2,
+                        child: Container(
+                          height: 36,
+                          width: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            color: Colors.white,
+                            size: 17,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    hasPendingImage
+                        ? 'New logo selected'
+                        : imageProvider == null
+                        ? 'Add your school logo'
+                        : 'Change school logo',
+                    style: const TextStyle(
+                      color: Color(0xFF172554),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Tap to choose an image from ${isWeb ? 'your device' : 'camera or gallery'}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (hasPendingImage) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
                   onPressed: _isUploading ? null : _uploadLogo,
-                  icon:
-                  _isUploading
+                  icon: _isUploading
                       ? const SizedBox(
-                    width: 18,
-                    height: 18,
+                    height: 17,
+                    width: 17,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: Colors.white,
                     ),
                   )
-                      : const Icon(Icons.cloud_upload, size: 18),
-                  label: Text(_isUploading ? "Uploading..." : "Upload Logo"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
+                      : const Icon(Icons.cloud_upload_rounded, size: 18),
+                  label: Text(_isUploading ? 'Uploading...' : 'Upload logo'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                TextButton.icon(
-                  onPressed:
-                      () => setState(() {
+                OutlinedButton.icon(
+                  onPressed: _isUploading
+                      ? null
+                      : () => setState(() {
                     _selectedImage = null;
                     _webImageBytes = null;
                   }),
-                  icon: const Icon(Icons.cancel, size: 18),
-                  label: const Text("Cancel"),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Cancel'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF475569),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (_logoUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 16),
+                SizedBox(width: 6),
+                Text(
+                  'Logo saved successfully',
+                  style: TextStyle(
+                    color: Color(0xFF15803D),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
           ],
-          if (_logoUrl.isNotEmpty &&
-              _selectedImage == null &&
-              _webImageBytes == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.check_circle,
-                    size: 14,
-                    color: Colors.green.shade700,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    "Logo saved",
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.green.shade700,
-                    ),
-                  ),
-                ],
-              ),
+          if (_logoUrl.isNotEmpty && !hasPendingImage) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _pickLogo,
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: const Text('Remove / replace logo'),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFF64748B)),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildSchoolInfoCard() {
+  Widget _logoPlaceholder() {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
+      color: const Color(0xFFEAF1FF),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.school_rounded,
+        size: 52,
+        color: Color(0xFF2563EB),
+      ),
+    );
+  }
+
+  Widget _buildSchoolInfoCard() {
+    return _settingsCard(
+      icon: Icons.school_rounded,
+      title: 'School Information',
+      subtitle: 'The basic details used to identify your institution.',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.business, color: Colors.blue, size: 22),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                "School Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          TextField(
+          _buildSettingField(
             controller: _nameController,
-            decoration: const InputDecoration(
-              labelText: "School Name *",
-              prefixIcon: Icon(Icons.school),
-              border: OutlineInputBorder(),
-              hintText: "Enter school name",
-            ),
+            label: 'School name',
+            hint: 'Enter school name',
+            icon: Icons.business_rounded,
+            required: true,
           ),
-          const SizedBox(height: 16),
-          TextField(
+          const SizedBox(height: 15),
+          _buildSettingField(
             controller: _addressController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: "Address",
-              prefixIcon: Icon(Icons.location_on),
-              border: OutlineInputBorder(),
-              hintText: "Enter school address",
-            ),
+            label: 'School address',
+            hint: 'Enter complete address',
+            icon: Icons.location_on_outlined,
+            maxLines: 3,
           ),
-          const SizedBox(height: 16),
-          TextField(
+          const SizedBox(height: 15),
+          _buildSettingField(
             controller: _principalNameController,
-            decoration: const InputDecoration(
-              labelText: "Principal Name",
-              prefixIcon: Icon(Icons.person),
-              border: OutlineInputBorder(),
-              hintText: "Enter principal's name",
-            ),
+            label: 'Principal name',
+            hint: "Enter principal's name",
+            icon: Icons.person_outline_rounded,
           ),
           if (_schoolCode != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 17),
             Container(
-              padding: const EdgeInsets.all(12),
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFD8E8FF)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.code, size: 18, color: Colors.blue),
-                  const SizedBox(width: 8),
-                  const Text(
-                    "School Code:",
-                    style: TextStyle(fontWeight: FontWeight.w500),
+                  const Icon(Icons.qr_code_rounded, color: Color(0xFF2563EB)),
+                  const SizedBox(width: 11),
+                  const Expanded(
+                    child: Text(
+                      'School code',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
+                  SelectableText(
                     _schoolCode!,
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1D4ED8),
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
                       fontFamily: 'monospace',
-                      fontSize: 14,
-                      color: Colors.blue,
                     ),
                   ),
                 ],
@@ -627,65 +724,34 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
   }
 
   Widget _buildContactInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
+    return _settingsCard(
+      icon: Icons.contact_phone_rounded,
+      title: 'Contact Information',
+      subtitle: 'How parents and visitors can reach your school.',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.contact_phone,
-                  color: Colors.blue,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                "Contact Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          TextField(
+          _buildSettingField(
             controller: _phoneController,
+            label: 'Phone number',
+            hint: 'Enter contact number',
+            icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: "Phone Number",
-              prefixIcon: Icon(Icons.phone),
-              border: OutlineInputBorder(),
-              hintText: "Enter contact number",
-            ),
           ),
-          const SizedBox(height: 16),
-          TextField(
+          const SizedBox(height: 15),
+          _buildSettingField(
             controller: _emailController,
+            label: 'Email address',
+            hint: 'school@example.com',
+            icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: "Email Address",
-              prefixIcon: Icon(Icons.email),
-              border: OutlineInputBorder(),
-              hintText: "Enter email address",
-            ),
           ),
-          const SizedBox(height: 16),
-          TextField(
+          const SizedBox(height: 15),
+          _buildSettingField(
             controller: _websiteController,
+            label: 'Website',
+            hint: 'https://www.example.com',
+            icon: Icons.language_rounded,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: "Website",
-              prefixIcon: Icon(Icons.language),
-              border: OutlineInputBorder(),
-              hintText: "Enter website URL",
-            ),
           ),
         ],
       ),
@@ -693,86 +759,164 @@ class _SchoolSettingsPageState extends State<SchoolSettingsPage> {
   }
 
   Widget _buildAdditionalInfoCard() {
+    return _settingsCard(
+      icon: Icons.info_outline_rounded,
+      title: 'Additional Information',
+      subtitle: 'A few extra details about your institution.',
+      child: _buildSettingField(
+        controller: _establishedYearController,
+        label: 'Established year',
+        hint: 'e.g. 2000',
+        icon: Icons.calendar_month_outlined,
+        keyboardType: TextInputType.number,
+      ),
+    );
+  }
+
+  Widget _settingsCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                height: 42,
+                width: 42,
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade100,
-                  borderRadius: BorderRadius.circular(10),
+                  color: const Color(0xFFEFF4FF),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.info, color: Colors.blue, size: 22),
+                child: Icon(icon, color: const Color(0xFF2563EB), size: 21),
               ),
-              const SizedBox(width: 12),
-              const Text(
-                "Additional Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Color(0xFF172554),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: Colors.blueGrey.shade500,
+                        fontSize: 11.5,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _establishedYearController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: "Established Year",
-              prefixIcon: Icon(Icons.calendar_today),
-              border: OutlineInputBorder(),
-              hintText: "e.g., 2000",
-            ),
-          ),
+          const SizedBox(height: 22),
+          child,
         ],
+      ),
+    );
+  }
+
+  Widget _buildSettingField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
+    bool required = false,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      style: const TextStyle(
+        color: Color(0xFF172554),
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: InputDecoration(
+        labelText: required ? '$label *' : label,
+        hintText: hint,
+        prefixIcon: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12, end: 10),
+          child: Icon(icon, color: const Color(0xFF64748B), size: 20),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 48),
+        filled: true,
+        fillColor: const Color(0xFFFAFBFE),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
+        labelStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+        hintStyle: TextStyle(color: Colors.blueGrey.shade200, fontSize: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
+        ),
       ),
     );
   }
 
   Widget _buildSaveButton() {
     return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: _isSaving ? null : _saveSchool,
-        icon:
-        _isSaving
+      height: 56,
+      child: FilledButton.icon(
+        onPressed: _isSaving || _isUploading ? null : _saveSchool,
+        icon: _isSaving
             ? const SizedBox(
-          width: 20,
-          height: 20,
+          height: 19,
+          width: 19,
           child: CircularProgressIndicator(
             color: Colors.white,
             strokeWidth: 2,
           ),
         )
-            : const Icon(Icons.save),
-        label: Text(_isSaving ? "Saving..." : "Save Settings"),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.blue,
+            : const Icon(Icons.save_rounded, size: 20),
+        label: Text(
+          _isSaving ? 'Saving changes...' : 'Save School Settings',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF2563EB),
           foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFF93B4EE),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(15),
           ),
-          elevation: 2,
+          elevation: 0,
         ),
       ),
-    );
-  }
-
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
     );
   }
 }

@@ -40,37 +40,87 @@ class _AdminAttendanceOverviewPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
-        title: const Text("Attendance Overview"),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        toolbarHeight: 72,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF17233D),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Attendance Overview',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+            SizedBox(height: 3),
+            Text(
+              'Daily attendance performance',
+              style: TextStyle(
+                fontSize: 11,
+                color: Color(0xFF7A879B),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_today),
+          _appBarAction(
+            icon: Icons.calendar_month_rounded,
+            tooltip: 'Select date',
             onPressed: _selectDate,
-            tooltip: "Select Date",
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
+          _appBarAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh report',
             onPressed: () => setState(() {}),
-            tooltip: "Refresh",
           ),
-          IconButton(
-            icon: const Icon(Icons.download),
+          _appBarAction(
+            icon: Icons.file_download_outlined,
+            tooltip: 'Export report',
             onPressed: _exportReport,
-            tooltip: "Export",
           ),
+          const SizedBox(width: 8),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: Color(0xFFE9EEF5)),
+        ),
       ),
       body: Column(
         children: [
-          // Date Selector Card
           _buildDateSelector(),
-          // Main Content
           Expanded(child: _buildAttendanceContent()),
         ],
+      ),
+    );
+  }
+
+  Widget _appBarAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 12),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xFFF2F5FA),
+          foregroundColor: const Color(0xFF315B9A),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        icon: Icon(icon, size: 20),
       ),
     );
   }
@@ -78,13 +128,13 @@ class _AdminAttendanceOverviewPageState
   Widget _buildAttendanceContent() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('attendance')
-              .doc(_formattedDate)
-              .collection('records')
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('attendance')
+          .doc(_formattedDate)
+          .collection('records')
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -178,7 +228,7 @@ class _AdminAttendanceOverviewPageState
         }
 
         _attendanceRate =
-            _totalStudents > 0 ? (_totalPresent / _totalStudents) * 100 : 0;
+        _totalStudents > 0 ? (_totalPresent / _totalStudents) * 100 : 0;
 
         return RefreshIndicator(
           onRefresh: () async => setState(() {}),
@@ -226,66 +276,99 @@ class _AdminAttendanceOverviewPageState
   }
 
   Widget _buildDateSelector() {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
+    final isToday = DateUtils.isSameDay(_selectedDate, DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: _selectDate,
-        borderRadius: BorderRadius.circular(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.calendar_today, color: Colors.blue, size: 20),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: _selectDate,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE6ECF4)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1D3557).withValues(alpha: 0.035),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Report Date",
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF1FF),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  Text(
-                    _displayDate,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: Color(0xFF315FAD),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'REPORTING DATE',
+                        style: TextStyle(
+                          color: Color(0xFF8995A8),
+                          fontSize: 9,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _displayDate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF1B2942),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isToday
+                        ? const Color(0xFFE8F7EF)
+                        : const Color(0xFFFFF4E5),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    isToday ? 'TODAY' : 'HISTORY',
+                    style: TextStyle(
+                      color: isToday
+                          ? const Color(0xFF208653)
+                          : const Color(0xFFB87518),
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: Color(0xFF7E8BA0),
+                ),
+              ],
             ),
-            if (_selectedDate != DateTime.now())
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade100,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  "Past Date",
-                  style: TextStyle(fontSize: 10, color: Colors.orange.shade700),
-                ),
-              ),
-            const Icon(Icons.arrow_drop_down, color: Colors.grey),
-          ],
+          ),
         ),
       ),
     );
@@ -313,7 +396,7 @@ class _AdminAttendanceOverviewPageState
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
-          if (_selectedDate != DateTime.now())
+          if (!DateUtils.isSameDay(_selectedDate, DateTime.now()))
             ElevatedButton.icon(
               onPressed: () {
                 setState(() {
@@ -337,58 +420,73 @@ class _AdminAttendanceOverviewPageState
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.blue, Colors.indigo],
+          colors: [Color(0xFF142D5E), Color(0xFF245DB5), Color(0xFF3979D8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF245DB5).withValues(alpha: 0.18),
+            blurRadius: 22,
+            offset: const Offset(0, 9),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _topItem("Total", _totalStudents, Icons.people),
-              _topItem("Present", _totalPresent, Icons.check_circle),
-              _topItem("Absent", _totalAbsent, Icons.cancel),
-              if (_totalLate > 0)
-                _topItem("Late", _totalLate, Icons.access_time),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: LinearProgressIndicator(
-                  value: _attendanceRate / 100,
-                  backgroundColor: Colors.white.withOpacity(0.3),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                "${_attendanceRate.toStringAsFixed(1)}%",
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           const Text(
-            "Overall Attendance Rate",
-            style: TextStyle(color: Colors.white70, fontSize: 12),
+            'DAILY ATTENDANCE SUMMARY',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(child: _topItem('Total', _totalStudents, Icons.groups_rounded)),
+              Expanded(child: _topItem('Present', _totalPresent, Icons.check_circle_rounded)),
+              Expanded(child: _topItem('Absent', _totalAbsent, Icons.cancel_rounded)),
+              Expanded(child: _topItem('Late', _totalLate, Icons.schedule_rounded)),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Overall attendance rate',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${_attendanceRate.toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: (_attendanceRate / 100).clamp(0.0, 1.0),
+              backgroundColor: Colors.white.withValues(alpha: 0.22),
+              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              minHeight: 8,
+            ),
           ),
         ],
       ),
@@ -462,7 +560,16 @@ class _AdminAttendanceOverviewPageState
         children: [
           const Text(
             "Attendance Distribution",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Color(0xFF1B2942),
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Breakdown of present, absent and late students',
+            style: TextStyle(color: Color(0xFF8995A8), fontSize: 11),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -528,16 +635,18 @@ class _AdminAttendanceOverviewPageState
       final percent = total > 0 ? (present / total) * 100 : 0;
 
       final color =
-          percent >= 75
-              ? Colors.green
-              : (percent >= 50 ? Colors.orange : Colors.red);
+      percent >= 75
+          ? Colors.green
+          : (percent >= 50 ? Colors.orange : Colors.red);
 
       widgets.add(
         Card(
           margin: const EdgeInsets.only(bottom: 12),
-          elevation: 2,
+          elevation: 0,
+          color: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFE7ECF3)),
           ),
           child: InkWell(
             onTap: () => _showClassDetails(classKey, data),
@@ -552,7 +661,7 @@ class _AdminAttendanceOverviewPageState
                         width: 45,
                         height: 45,
                         decoration: BoxDecoration(
-                          color: color.withOpacity(0.1),
+                          color: color.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(Icons.class_, color: color, size: 24),
@@ -586,7 +695,7 @@ class _AdminAttendanceOverviewPageState
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: color.withOpacity(0.1),
+                          color: color.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -647,201 +756,206 @@ class _AdminAttendanceOverviewPageState
       ),
       builder:
           (context) => DraggableScrollableSheet(
-            initialChildSize: 0.8,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            expand: false,
-            builder: (context, scrollController) {
-              return Container(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        initialChildSize: 0.8,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scrollController) {
+          return Container(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade100,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.class_,
+                        size: 30,
+                        color: Colors.blue,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade100,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Icon(
-                            Icons.class_,
-                            size: 30,
-                            color: Colors.blue,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                className,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                _displayDate,
-                                style: TextStyle(color: Colors.grey.shade600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _detailStat(
-                            'Total',
-                            total.toString(),
-                            Colors.blue,
-                          ),
-                        ),
-                        Expanded(
-                          child: _detailStat(
-                            'Present',
-                            present.toString(),
-                            Colors.green,
-                          ),
-                        ),
-                        Expanded(
-                          child: _detailStat(
-                            'Absent',
-                            absent.toString(),
-                            Colors.red,
-                          ),
-                        ),
-                        if (late > 0)
-                          Expanded(
-                            child: _detailStat(
-                              'Late',
-                              late.toString(),
-                              Colors.orange,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Student List',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(width: 16),
                     Expanded(
-                      child: ListView.builder(
-                        controller: scrollController,
-                        itemCount: students.length,
-                        itemBuilder: (context, index) {
-                          final student = students[index];
-                          final status = student['status'];
-                          final statusColor =
-                              status == 'Present'
-                                  ? Colors.green
-                                  : (status == 'Late'
-                                      ? Colors.orange
-                                      : Colors.red);
-
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: statusColor.withOpacity(0.1),
-                                child: Text(
-                                  student['rollNo'] ?? '?',
-                                  style: TextStyle(
-                                    color: statusColor,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              title: Text(student['name']),
-                              subtitle:
-                                  student['checkInTime'] != null &&
-                                          student['checkInTime']
-                                              .toString()
-                                              .isNotEmpty
-                                      ? Text(
-                                        'Check In: ${student['checkInTime']}',
-                                      )
-                                      : null,
-                              trailing: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: statusColor.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  status,
-                                  style: TextStyle(
-                                    color: statusColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            className,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text("Close"),
+                          ),
+                          Text(
+                            _displayDate,
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _detailStat(
+                        'Total',
+                        total.toString(),
+                        Colors.blue,
+                      ),
+                    ),
+                    Expanded(
+                      child: _detailStat(
+                        'Present',
+                        present.toString(),
+                        Colors.green,
+                      ),
+                    ),
+                    Expanded(
+                      child: _detailStat(
+                        'Absent',
+                        absent.toString(),
+                        Colors.red,
+                      ),
+                    ),
+                    if (late > 0)
+                      Expanded(
+                        child: _detailStat(
+                          'Late',
+                          late.toString(),
+                          Colors.orange,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Student List',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    itemCount: students.length,
+                    itemBuilder: (context, index) {
+                      final student = students[index];
+                      final status = student['status'];
+                      final statusColor =
+                      status == 'Present'
+                          ? Colors.green
+                          : (status == 'Late'
+                          ? Colors.orange
+                          : Colors.red);
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: statusColor.withValues(alpha: 0.1),
+                            child: Text(
+                              student['rollNo'] ?? '?',
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          title: Text(student['name']),
+                          subtitle:
+                          student['checkInTime'] != null &&
+                              student['checkInTime']
+                                  .toString()
+                                  .isNotEmpty
+                              ? Text(
+                            'Check In: ${student['checkInTime']}',
+                          )
+                              : null,
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              status,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text("Close"),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
   Widget _topItem(String title, int value, IconData icon) {
     return Column(
       children: [
-        Icon(icon, color: Colors.white, size: 22),
-        const SizedBox(height: 6),
+        Icon(icon, color: Colors.white.withValues(alpha: 0.88), size: 21),
+        const SizedBox(height: 7),
         Text(
           value.toString(),
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
           ),
         ),
+        const SizedBox(height: 3),
         Text(
           title,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -868,7 +982,7 @@ class _AdminAttendanceOverviewPageState
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -921,34 +1035,34 @@ class _AdminAttendanceOverviewPageState
       ),
       builder:
           (context) => Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Export Report',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 20),
-                ListTile(
-                  leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-                  title: const Text('Export as PDF'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _generatePDFReport();
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.table_chart, color: Colors.green),
-                  title: const Text('Export as CSV'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _generateCSVReport();
-                  },
-                ),
-              ],
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Export Report',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-          ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+              title: const Text('Export as PDF'),
+              onTap: () {
+                Navigator.pop(context);
+                _generatePDFReport();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_chart, color: Colors.green),
+              title: const Text('Export as CSV'),
+              onTap: () {
+                Navigator.pop(context);
+                _generateCSVReport();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -958,61 +1072,61 @@ class _AdminAttendanceOverviewPageState
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text('Attendance Report'),
-            content: Container(
-              width: double.maxFinite,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Date: $_displayDate'),
-                  const Divider(),
-                  Text('Total Students: $_totalStudents'),
-                  Text('Present: $_totalPresent'),
-                  Text('Absent: $_totalAbsent'),
-                  if (_totalLate > 0) Text('Late: $_totalLate'),
-                  Text(
-                    'Attendance Rate: ${_attendanceRate.toStringAsFixed(1)}%',
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text('Attendance Report'),
+        content: Container(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Date: $_displayDate'),
+              const Divider(),
+              Text('Total Students: $_totalStudents'),
+              Text('Present: $_totalPresent'),
+              Text('Absent: $_totalAbsent'),
+              if (_totalLate > 0) Text('Late: $_totalLate'),
+              Text(
+                'Attendance Rate: ${_attendanceRate.toStringAsFixed(1)}%',
+              ),
+              const Divider(),
+              const Text('Class-wise Breakdown:'),
+              const SizedBox(height: 8),
+              ..._classStats.entries.map((entry) {
+                final data = entry.value;
+                final total = data['total'] as int;
+                final present = data['present'] as int;
+                final rate = total > 0 ? (present / total) * 100 : 0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${entry.key}: ${rate.toStringAsFixed(1)}% ($present/$total)',
                   ),
-                  const Divider(),
-                  const Text('Class-wise Breakdown:'),
-                  const SizedBox(height: 8),
-                  ..._classStats.entries.map((entry) {
-                    final data = entry.value;
-                    final total = data['total'] as int;
-                    final present = data['present'] as int;
-                    final rate = total > 0 ? (present / total) * 100 : 0;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${entry.key}: ${rate.toStringAsFixed(1)}% ($present/$total)',
-                      ),
-                    );
-                  }).toList(),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('PDF export will be available soon'),
-                    ),
-                  );
-                },
-                child: const Text('Export'),
-              ),
+                );
+              }).toList(),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('PDF export will be available soon'),
+                ),
+              );
+            },
+            child: const Text('Export'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1027,7 +1141,7 @@ class _AdminAttendanceOverviewPageState
 
       for (var student in students) {
         csv +=
-            "${student['name']},"
+        "${student['name']},"
             "${student['rollNo']},"
             "${classData['className']},"
             "${classData['section']},"
@@ -1053,7 +1167,7 @@ class _AdminAttendanceOverviewPageState
       borderRadius: BorderRadius.circular(16),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.05),
+          color: Colors.black.withValues(alpha: 0.05),
           blurRadius: 8,
           offset: const Offset(0, 2),
         ),
@@ -1061,3 +1175,4 @@ class _AdminAttendanceOverviewPageState
     );
   }
 }
+
