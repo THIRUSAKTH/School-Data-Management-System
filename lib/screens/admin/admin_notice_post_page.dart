@@ -66,11 +66,11 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   Future<void> _loadClasses() async {
     try {
       final classesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('classes')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('classes')
+          .get();
 
       if (mounted) {
         setState(() {
@@ -78,10 +78,10 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
               classesSnapshot.docs
                   .map(
                     (doc) =>
-                        doc['className'] as String? ??
-                        doc['class'] as String? ??
-                        '',
-                  )
+                doc['className'] as String? ??
+                    doc['class'] as String? ??
+                    '',
+              )
                   .where((name) => name.isNotEmpty)
                   .toList();
         });
@@ -96,11 +96,11 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   Future<void> _loadClassesFromStudents() async {
     try {
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .get();
 
       final Set<String> uniqueClasses = {};
       for (var doc in studentsSnapshot.docs) {
@@ -240,17 +240,17 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
       barrierDismissible: false,
       builder:
           (context) => AlertDialog(
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  "Uploading ${_selectedFiles.length + _selectedImages.length} files...",
-                ),
-              ],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(
+              "Uploading ${_selectedFiles.length + _selectedImages.length} files...",
             ),
-          ),
+          ],
+        ),
+      ),
     );
 
     try {
@@ -384,38 +384,77 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
 
   @override
   Widget build(BuildContext context) {
+    const pageBg = Color(0xFFF4F7FC);
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: pageBg,
       appBar: AppBar(
-        title: const Text(
-          "Post Notice",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF172B4D),
         elevation: 0,
-        actions: [
-          IconButton(icon: const Icon(Icons.preview), onPressed: _showPreview),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => setState(() {}),
+        surfaceTintColor: Colors.white,
+        titleSpacing: 20,
+        title: const Text(
+          'Notice centre',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
           ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Preview notice',
+            icon: const Icon(Icons.visibility_outlined),
+            onPressed: _showPreview,
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              _loadClasses();
+              setState(() {});
+            },
+          ),
+          const SizedBox(width: 8),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: Color(0xFFE8EDF5)),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 20),
-            _buildFormCard(),
-            const SizedBox(height: 20),
-            _buildAttachmentsCard(),
-            const SizedBox(height: 20),
-            _buildOptionsCard(),
-            const SizedBox(height: 24),
-            _buildSubmitButton(),
-          ],
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderCard(),
+                  const SizedBox(height: 22),
+                  _buildFormCard(),
+                  const SizedBox(height: 18),
+                  _buildAttachmentsCard(),
+                  const SizedBox(height: 18),
+                  _buildOptionsCard(),
+                  const SizedBox(height: 26),
+                  _buildSubmitButton(),
+                  const SizedBox(height: 12),
+                  const Center(
+                    child: Text(
+                      'Review your notice before publishing.',
+                      style: TextStyle(
+                        color: Color(0xFF7B879B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -424,53 +463,60 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   Widget _buildHeaderCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purple],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF172B4D), Color(0xFF2855A6), Color(0xFF3977C9)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.deepPurple.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF2855A6).withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            width: 58,
+            height: 58,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(16),
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
             ),
             child: const Icon(
-              Icons.announcement,
+              Icons.campaign_rounded,
               color: Colors.white,
-              size: 28,
+              size: 29,
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
+          const SizedBox(width: 18),
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Create Notice",
+                Text(
+                  'Create an announcement',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 7),
                 Text(
-                  "Share important announcements with attachments",
+                  'Share school updates, important reminders and documents with your community.',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 12,
+                    color: Color(0xFFE4EDFF),
+                    fontSize: 13,
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -515,7 +561,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
               const Icon(
                 Icons.priority_high,
                 size: 20,
-                color: Colors.deepPurple,
+                color: const Color(0xFF315FA8),
               ),
               const SizedBox(width: 8),
               const Text("Priority:"),
@@ -524,27 +570,27 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
                 child: DropdownButtonFormField<String>(
                   value: _priority,
                   items:
-                      _priorityOptions
-                          .map(
-                            (p) => DropdownMenuItem(
-                              value: p,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: _priorityColors[p],
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(p),
-                                ],
-                              ),
+                  _priorityOptions
+                      .map(
+                        (p) => DropdownMenuItem(
+                      value: p,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: _priorityColors[p],
+                              shape: BoxShape.circle,
                             ),
-                          )
-                          .toList(),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(p),
+                        ],
+                      ),
+                    ),
+                  )
+                      .toList(),
                   onChanged: (value) => setState(() => _priority = value!),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
@@ -731,18 +777,18 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
                     ),
                   ),
                   child:
-                      _isUploading
-                          ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                          : Text(
-                            "Upload ${_selectedImages.length + _selectedFiles.length} File(s)",
-                          ),
+                  _isUploading
+                      ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                      : Text(
+                    "Upload ${_selectedImages.length + _selectedFiles.length} File(s)",
+                  ),
                 ),
               ),
             ),
@@ -844,7 +890,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
           const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(Icons.people, size: 20, color: Colors.deepPurple),
+              const Icon(Icons.people, size: 20, color: const Color(0xFF315FA8)),
               const SizedBox(width: 8),
               const Text("Target Audience:"),
               const SizedBox(width: 12),
@@ -852,14 +898,14 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
                 child: DropdownButtonFormField<String>(
                   value: _targetAudience,
                   items:
-                      _audienceOptions
-                          .map(
-                            (audience) => DropdownMenuItem(
-                              value: audience,
-                              child: Text(audience),
-                            ),
-                          )
-                          .toList(),
+                  _audienceOptions
+                      .map(
+                        (audience) => DropdownMenuItem(
+                      value: audience,
+                      child: Text(audience),
+                    ),
+                  )
+                      .toList(),
                   onChanged:
                       (value) => setState(() => _targetAudience = value!),
                   decoration: const InputDecoration(
@@ -892,23 +938,23 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children:
-                    _availableClasses.map((className) {
-                      final isSelected = _selectedClasses.contains(className);
-                      return FilterChip(
-                        label: Text(className),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          setState(() {
-                            if (selected)
-                              _selectedClasses.add(className);
-                            else
-                              _selectedClasses.remove(className);
-                          });
-                        },
-                        backgroundColor: Colors.grey.shade100,
-                        selectedColor: Colors.deepPurple.shade100,
-                      );
-                    }).toList(),
+                _availableClasses.map((className) {
+                  final isSelected = _selectedClasses.contains(className);
+                  return FilterChip(
+                    label: Text(className),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected)
+                          _selectedClasses.add(className);
+                        else
+                          _selectedClasses.remove(className);
+                      });
+                    },
+                    backgroundColor: Colors.grey.shade100,
+                    selectedColor: const Color(0xFFDCE8FA),
+                  );
+                }).toList(),
               ),
           ],
           const SizedBox(height: 16),
@@ -917,7 +963,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
               const Icon(
                 Icons.calendar_today,
                 size: 20,
-                color: Colors.deepPurple,
+                color: const Color(0xFF315FA8),
               ),
               const SizedBox(width: 8),
               const Text("Expiry Date:"),
@@ -931,7 +977,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
                         : DateFormat('dd MMM yyyy').format(_expiryDate!),
                     style: TextStyle(
                       color:
-                          _expiryDate == null ? Colors.grey : Colors.deepPurple,
+                      _expiryDate == null ? Colors.grey : const Color(0xFF315FA8),
                     ),
                   ),
                 ),
@@ -948,7 +994,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
             subtitle: const Text("Pinned notices appear at the top"),
             value: _isPinned,
             onChanged: (value) => setState(() => _isPinned = value),
-            activeColor: Colors.deepPurple,
+            activeColor: const Color(0xFF315FA8),
             contentPadding: EdgeInsets.zero,
           ),
         ],
@@ -975,19 +1021,19 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
       child: ElevatedButton.icon(
         onPressed: _isLoading || !isValid ? null : _publishNotice,
         icon:
-            _isLoading
-                ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-                : const Icon(Icons.send),
+        _isLoading
+            ? const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2,
+          ),
+        )
+            : const Icon(Icons.send),
         label: Text(_isLoading ? "Publishing..." : "Publish Notice"),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepPurple,
+          backgroundColor: const Color(0xFF315FA8),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -1019,15 +1065,15 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
         "description": _messageController.text.trim(),
         "priority": _priority,
         "category":
-            _priority == "Urgent"
-                ? "Urgent"
-                : (_priority == "Important" ? "Important" : "General"),
+        _priority == "Urgent"
+            ? "Urgent"
+            : (_priority == "Important" ? "Important" : "General"),
         "targetAudience": _targetAudience,
         "selectedClasses":
-            _targetAudience == "Specific Class" ? _selectedClasses : [],
+        _targetAudience == "Specific Class" ? _selectedClasses : [],
         "isPinned": _isPinned,
         "expiryDate":
-            _expiryDate != null ? Timestamp.fromDate(_expiryDate!) : null,
+        _expiryDate != null ? Timestamp.fromDate(_expiryDate!) : null,
         "createdBy": adminName,
         "createdByUid": adminUser?.uid,
         "createdAt": FieldValue.serverTimestamp(),
@@ -1072,7 +1118,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
     final priority = _priority;
 
     String notificationBody =
-        message.length > 100 ? '${message.substring(0, 100)}...' : message;
+    message.length > 100 ? '${message.substring(0, 100)}...' : message;
 
     String priorityPrefix = '';
     if (priority == 'Urgent') {
@@ -1141,11 +1187,11 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
 
     // Get all students to send in-app notifications
     final studentsSnapshot =
-        await FirebaseFirestore.instance
-            .collection('schools')
-            .doc(AppConfig.schoolId)
-            .collection('students')
-            .get();
+    await FirebaseFirestore.instance
+        .collection('schools')
+        .doc(AppConfig.schoolId)
+        .collection('students')
+        .get();
 
     for (var studentDoc in studentsSnapshot.docs) {
       final studentData = studentDoc.data();
@@ -1157,15 +1203,15 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
             .doc(AppConfig.schoolId)
             .collection('notifications')
             .add({
-              'userId': parentUid,
-              'title': title,
-              'message': message,
-              'type': 'notice',
-              'isRead': false,
-              'createdAt': FieldValue.serverTimestamp(),
-              'deletedFor': [],
-              'additionalData': {'noticeId': noticeId, 'priority': _priority},
-            });
+          'userId': parentUid,
+          'title': title,
+          'message': message,
+          'type': 'notice',
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'deletedFor': [],
+          'additionalData': {'noticeId': noticeId, 'priority': _priority},
+        });
       }
     }
   }
@@ -1194,89 +1240,89 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text("Notice Preview"),
-            content: Container(
-              width: double.maxFinite,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _priorityColors[_priority]?.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: const Text("Notice Preview"),
+        content: Container(
+          width: double.maxFinite,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _priorityColors[_priority]?.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _priorityColors[_priority],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _priority.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _priorityColors[_priority],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _priority.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
                       ),
-                      const Spacer(),
-                      if (_isPinned)
-                        const Icon(
-                          Icons.push_pin,
-                          size: 16,
-                          color: Colors.deepPurple,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _titleController.text.isEmpty
-                        ? "Notice Title"
-                        : _titleController.text,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _messageController.text.isEmpty
-                        ? "Notice message will appear here..."
-                        : _messageController.text,
-                    style: TextStyle(color: Colors.grey.shade700),
-                  ),
-                  if (_attachments.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      "Attachments: ${_attachments.length}",
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  const Spacer(),
+                  if (_isPinned)
+                    const Icon(
+                      Icons.push_pin,
+                      size: 16,
+                      color: const Color(0xFF315FA8),
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(
-                    "Target: $_targetAudience",
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                  ),
                 ],
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Close"),
+              const SizedBox(height: 12),
+              Text(
+                _titleController.text.isEmpty
+                    ? "Notice Title"
+                    : _titleController.text,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _messageController.text.isEmpty
+                    ? "Notice message will appear here..."
+                    : _messageController.text,
+                style: TextStyle(color: Colors.grey.shade700),
+              ),
+              if (_attachments.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  "Attachments: ${_attachments.length}",
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(
+                "Target: $_targetAudience",
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
               ),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1289,20 +1335,20 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   InputDecoration _buildInputDecoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: Colors.deepPurple),
+      prefixIcon: Icon(icon, color: const Color(0xFF5274A8)),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: const Color(0xFFF8FAFD),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+        borderSide: const BorderSide(color: Color(0xFFE5EAF2)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+        borderSide: const BorderSide(color: Color(0xFFE5EAF2)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.deepPurple, width: 2),
+        borderSide: const BorderSide(color: Color(0xFF356AC3), width: 1.5),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
@@ -1311,12 +1357,13 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFE7ECF4)),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+          color: const Color(0xFF1D3557).withValues(alpha: 0.045),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
         ),
       ],
     );

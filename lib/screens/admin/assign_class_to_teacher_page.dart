@@ -51,43 +51,43 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoading = true);
 
     try {
       // Load available classes
       final classesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('classes')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('classes')
+          .get();
 
       _availableClasses =
           classesSnapshot.docs
               .map((doc) {
-                final data = doc.data();
-                return (data['class'] as String?) ??
-                    (data['className'] as String?) ??
-                    '';
-              })
+            final data = doc.data();
+            return (data['class'] as String?) ??
+                (data['className'] as String?) ??
+                '';
+          })
               .where((name) => name.isNotEmpty)
               .toList();
 
       // Load available subjects
       final subjectsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('subjects')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('subjects')
+          .get();
 
       if (subjectsSnapshot.docs.isNotEmpty) {
         _availableSubjects =
             subjectsSnapshot.docs
                 .map((doc) {
-                  final data = doc.data();
-                  return data['name'] as String? ?? '';
-                })
+              final data = doc.data();
+              return data['name'] as String? ?? '';
+            })
                 .where((name) => name.isNotEmpty)
                 .toList();
       } else {
@@ -110,12 +110,12 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
       // Load teacher's existing assignments
       final teacherDoc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('teachers')
-              .doc(widget.teacherId)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('teachers')
+          .doc(widget.teacherId)
+          .get();
 
       if (teacherDoc.exists) {
         final data = teacherDoc.data();
@@ -151,136 +151,152 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF172554);
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
-        title: Text(
-          widget.teacherName.isNotEmpty
-              ? 'Assign Classes - ${widget.teacherName}'
-              : 'Assign Classes to Teacher',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: navy,
         elevation: 0,
+        surfaceTintColor: Colors.white,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Class Assignment',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(widget.teacherName.isNotEmpty
+                ? 'Manage ${widget.teacherName}’s classes'
+                : 'Manage teacher classes',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+          ],
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadData,
-            tooltip: "Refresh",
+            tooltip: 'Refresh',
+            onPressed: _isLoading ? null : _loadData,
+            icon: const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
+        child: Column(
+          children: [
+            _buildTeacherInfoCard(),
+            _buildAssignmentForm(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+              child: Row(
                 children: [
-                  _buildTeacherInfoCard(),
-                  _buildAssignmentForm(),
-                  const SizedBox(height: 12),
-                  Expanded(child: _buildAssignedList()),
-                  _buildSaveButton(),
+                  const Expanded(
+                    child: Text('Assigned classes',
+                        style: TextStyle(fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF172554))),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text('${_assigned.length} total',
+                        style: const TextStyle(
+                            color: Color(0xFF1D4ED8),
+                            fontWeight: FontWeight.w700, fontSize: 11)),
+                  ),
                 ],
               ),
+            ),
+            Expanded(child: _buildAssignedList()),
+            _buildSaveButton(),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildTeacherInfoCard() {
     return Container(
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purple],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [Color(0xFF172554), Color(0xFF2563EB)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(
-            color: Colors.deepPurple.withOpacity(0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
+          BoxShadow(color: const Color(0xFF1D4ED8).withValues(alpha: .16),
+              blurRadius: 18, offset: const Offset(0, 8)),
         ],
       ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.white,
-            child: Icon(Icons.person, size: 30, color: Colors.deepPurple),
+      child: Row(children: [
+        Container(
+          width: 52, height: 52,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: .25)),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Teacher',
-                  style: TextStyle(color: Colors.white70, fontSize: 11),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  widget.teacherName.isNotEmpty
-                      ? widget.teacherName
-                      : 'Teacher',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${_assigned.length} Class${_assigned.length != 1 ? 'es' : ''} Assigned',
-                  style: const TextStyle(color: Colors.white70, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+          child: const Icon(Icons.person_rounded, color: Colors.white, size: 28),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('TEACHER PROFILE', style: TextStyle(
+                  color: Color(0xFFBFDBFE), fontSize: 10,
+                  letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(widget.teacherName.isNotEmpty ? widget.teacherName : 'Teacher',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 18,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text('${_assigned.length} class${_assigned.length == 1 ? '' : 'es'} currently assigned',
+                  style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 12)),
+            ])),
+      ]),
     );
   }
 
   Widget _buildAssignmentForm() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: Colors.white, borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+        boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: .04),
+            blurRadius: 16, offset: const Offset(0, 5))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Add New Assignment',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          _buildClassDropdown(),
-          const SizedBox(height: 10),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text(
-              'Section Not Applicable (NA)',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 34, height: 34,
+              decoration: BoxDecoration(color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.add_rounded, color: Color(0xFF2563EB), size: 20)),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Add new assignment',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800,
+                  color: Color(0xFF172554)))),
+        ]),
+        const SizedBox(height: 16),
+        _buildClassDropdown(),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12)),
+          child: CheckboxListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            dense: true, controlAffinity: ListTileControlAffinity.leading,
+            activeColor: const Color(0xFF2563EB),
+            title: const Text('Section not applicable (NA)',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155))),
             value: _sectionNotApplicable,
             onChanged: (checked) {
               setState(() {
@@ -295,31 +311,25 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
               });
             },
           ),
-          _buildSectionDropdown(),
-          const SizedBox(height: 10),
-          _buildSubjectDropdown(),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 40,
+        ),
+        const SizedBox(height: 10),
+        _buildSectionDropdown(),
+        const SizedBox(height: 10),
+        _buildSubjectDropdown(),
+        const SizedBox(height: 14),
+        SizedBox(width: double.infinity, height: 48,
             child: ElevatedButton.icon(
               onPressed: _addAssignment,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text(
-                'Add Class',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 19),
+              label: const Text('Add to assignment list',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white,
+                elevation: 0, shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13)),
               ),
-            ),
-          ),
-        ],
-      ),
+            )),
+      ]),
     );
   }
 
@@ -327,9 +337,11 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
     if (_availableClasses.isEmpty) {
       return TextFormField(
         controller: _classController,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Class (e.g., CLASS 5)',
-          border: OutlineInputBorder(),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
           prefixIcon: Icon(Icons.class_, size: 18),
           hintText: 'Enter class name',
           contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -343,8 +355,10 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
       value: _selectedClass,
       hint: const Text('Select Class'),
       isExpanded: true,
-      decoration: const InputDecoration(
-        border: OutlineInputBorder(),
+      decoration: InputDecoration(
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
         prefixIcon: Icon(Icons.class_, size: 18),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         isDense: true,
@@ -383,25 +397,25 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
         fillColor: _sectionNotApplicable ? Colors.grey.shade100 : null,
       ),
       items:
-          _sectionNotApplicable
-              ? const <DropdownMenuItem<String>>[]
-              : _availableSections
-                  .map(
-                    (section) => DropdownMenuItem<String>(
-                      value: section,
-                      child: Text(section),
-                    ),
-                  )
-                  .toList(),
+      _sectionNotApplicable
+          ? const <DropdownMenuItem<String>>[]
+          : _availableSections
+          .map(
+            (section) => DropdownMenuItem<String>(
+          value: section,
+          child: Text(section),
+        ),
+      )
+          .toList(),
       onChanged:
-          _sectionNotApplicable
-              ? null
-              : (value) {
-                setState(() {
-                  _selectedSection = value;
-                  _sectionController.text = value ?? '';
-                });
-              },
+      _sectionNotApplicable
+          ? null
+          : (value) {
+        setState(() {
+          _selectedSection = value;
+          _sectionController.text = value ?? '';
+        });
+      },
     );
   }
 
@@ -409,9 +423,11 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
     if (_availableSubjects.isEmpty) {
       return TextFormField(
         controller: _subjectController,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Subject',
-          border: OutlineInputBorder(),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
           prefixIcon: Icon(Icons.book, size: 18),
           hintText: 'Enter subject name',
           contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -425,8 +441,10 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
       value: _selectedSubject,
       hint: const Text('Select Subject'),
       isExpanded: true,
-      decoration: const InputDecoration(
-        border: OutlineInputBorder(),
+      decoration: InputDecoration(
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
         prefixIcon: Icon(Icons.book, size: 18),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         isDense: true,
@@ -447,28 +465,29 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   Widget _buildAssignedList() {
     if (_assigned.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.class_, size: 50, color: Colors.grey),
-            SizedBox(height: 12),
-            Text(
-              'No classes assigned yet',
-              style: TextStyle(color: Colors.grey, fontSize: 14),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Use the form above to add classes',
-              style: TextStyle(color: Colors.grey, fontSize: 11),
-            ),
-          ],
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(width: 68, height: 68,
+                decoration: BoxDecoration(color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(22)),
+                child: const Icon(Icons.menu_book_rounded,
+                    color: Color(0xFF3B82F6), size: 32)),
+            const SizedBox(height: 14),
+            const Text('No classes assigned yet',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+                    color: Color(0xFF334155))),
+            const SizedBox(height: 5),
+            const Text('Add a class using the form above.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+          ]),
         ),
       );
     }
-
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
       itemCount: _assigned.length,
       itemBuilder: (context, index) {
         final item = _assigned[index];
@@ -476,71 +495,60 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
           key: Key('${item['class']}_${item['section']}_$index'),
           direction: DismissDirection.endToStart,
           background: Container(
+            margin: const EdgeInsets.only(bottom: 10),
             alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 16),
-            decoration: BoxDecoration(
-              color: Colors.red,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.delete, color: Colors.white, size: 20),
+            padding: const EdgeInsets.only(right: 20),
+            decoration: BoxDecoration(color: const Color(0xFFDC2626),
+                borderRadius: BorderRadius.circular(16)),
+            child: const Icon(Icons.delete_outline_rounded,
+                color: Colors.white, size: 22),
           ),
-          confirmDismiss: (direction) async {
-            return await _showDeleteConfirmation(index);
-          },
-          child: Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+          confirmDismiss: (_) => _showDeleteConfirmation(index),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE8EDF5)),
+              boxShadow: [BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: .035),
+                  blurRadius: 10, offset: const Offset(0, 3))],
             ),
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              leading: CircleAvatar(
-                radius: 16,
-                backgroundColor: Colors.deepPurple.shade100,
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    color: Colors.deepPurple.shade700,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              title: Text(
-                '${item['class']} - ${item['section']}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-              subtitle: Text(
-                item['subject'] ?? 'No subject',
-                style: const TextStyle(fontSize: 11),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              leading: Container(width: 42, height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(13)),
+                  child: Text('${index + 1}', style: const TextStyle(
+                      color: Color(0xFF1D4ED8), fontWeight: FontWeight.w800))),
+              title: Text('${item['class']}  •  ${item['section']}',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800,
+                      color: Color(0xFF172554))),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.menu_book_outlined, size: 13,
+                      color: Color(0xFF64748B)),
+                  const SizedBox(width: 5),
+                  Expanded(child: Text(item['subject'] ?? 'No subject',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
+                ]),
               ),
               trailing: IconButton(
-                icon: const Icon(
-                  Icons.delete_outline,
-                  color: Colors.red,
-                  size: 18,
-                ),
+                tooltip: 'Remove assignment',
                 onPressed: () async {
                   final confirm = await _showDeleteConfirmation(index);
-                  if (confirm == true) {
-                    setState(() {
-                      _assigned.removeAt(index);
-                    });
+                  if (confirm == true && mounted) {
+                    setState(() => _assigned.removeAt(index));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Class removed'),
-                        backgroundColor: Colors.orange,
-                      ),
-                    );
+                        const SnackBar(content: Text('Class removed')));
                   }
                 },
+                icon: Container(width: 36, height: 36,
+                    decoration: BoxDecoration(color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(11)),
+                    child: const Icon(Icons.delete_outline_rounded,
+                        color: Color(0xFFDC2626), size: 19)),
               ),
             ),
           ),
@@ -551,43 +559,30 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
   Widget _buildSaveButton() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(color: Colors.white,
+        border: const Border(top: BorderSide(color: Color(0xFFE8EDF5))),
+        boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: .04),
+            blurRadius: 14, offset: const Offset(0, -4))],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 45,
+      child: SizedBox(width: double.infinity, height: 50,
         child: ElevatedButton(
           onPressed: _isSaving ? null : _saveAssignments,
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepPurple,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+            backgroundColor: const Color(0xFF172554),
+            foregroundColor: Colors.white, disabledBackgroundColor: const Color(0xFF94A3B8),
+            elevation: 0, shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14)),
           ),
-          child:
-              _isSaving
-                  ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                  : const Text(
-                    'Save Assignments',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
+          child: _isSaving
+              ? const SizedBox(width: 20, height: 20,
+              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.save_rounded, size: 18),
+            SizedBox(width: 9),
+            Text('Save assignments',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+          ]),
         ),
       ),
     );
@@ -596,7 +591,7 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
   void _addAssignment() {
     final className = _classController.text.trim();
     final section =
-        _sectionNotApplicable ? 'NA' : _sectionController.text.trim();
+    _sectionNotApplicable ? 'NA' : _sectionController.text.trim();
     final subject = _subjectController.text.trim();
 
     if (className.isEmpty || section.isEmpty) {
@@ -611,7 +606,7 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
     // Check for duplicate
     final isDuplicate = _assigned.any(
-      (item) => item['class'] == className && item['section'] == section,
+          (item) => item['class'] == className && item['section'] == section,
     );
 
     if (isDuplicate) {
@@ -656,25 +651,25 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            title: const Text('Remove Assignment'),
-            content: Text(
-              'Remove ${_assigned[index]['class']} - ${_assigned[index]['section']} from this teacher?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text('Remove'),
-              ),
-            ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        title: const Text('Remove Assignment'),
+        content: Text(
+          'Remove ${_assigned[index]['class']} - ${_assigned[index]['section']} from this teacher?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -693,14 +688,14 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
 
     try {
       final formattedAssignments =
-          _assigned.map((item) {
-            return {
-              'className': item['class'],
-              'section': item['section'],
-              'subject': item['subject'],
-              'assignedAt': Timestamp.now(),
-            };
-          }).toList();
+      _assigned.map((item) {
+        return {
+          'className': item['class'],
+          'section': item['section'],
+          'subject': item['subject'],
+          'assignedAt': Timestamp.now(),
+        };
+      }).toList();
 
       await FirebaseFirestore.instance
           .collection('schools')
@@ -708,9 +703,9 @@ class _AssignClassToTeacherPageState extends State<AssignClassToTeacherPage> {
           .collection('teachers')
           .doc(widget.teacherId)
           .update({
-            'assignedClasses': formattedAssignments,
-            'updatedAt': Timestamp.now(),
-          });
+        'assignedClasses': formattedAssignments,
+        'updatedAt': Timestamp.now(),
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

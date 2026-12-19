@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-
 bool _hasApplicableSection(String? section) {
   final value = section?.trim() ?? '';
   if (value.isEmpty) return false;
@@ -40,12 +39,12 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
 
     try {
       final doc =
-      await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('teachers')
-          .doc(id)
-          .get();
+          await FirebaseFirestore.instance
+              .collection('schools')
+              .doc(widget.schoolId)
+              .collection('teachers')
+              .doc(id)
+              .get();
 
       final name = doc.exists ? (doc.data()?['name'] ?? "Unknown") : "Unknown";
       _teacherNameCache[id] = name;
@@ -83,15 +82,15 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
       barrierDismissible: true,
       builder:
           (context) => EditClassDialog(
-        schoolId: widget.schoolId,
-        className: data['class'] ?? 'Unknown',
-        section: data['section'] ?? '',
-        initialClassTeacher: data['classTeacherId'] as String?,
-        initialSubjectTeachers:
-        data['subjectTeachers'] != null
-            ? Map<String, dynamic>.from(data['subjectTeachers'])
-            : {},
-      ),
+            schoolId: widget.schoolId,
+            className: data['class'] ?? 'Unknown',
+            section: data['section'] ?? '',
+            initialClassTeacher: data['classTeacherId'] as String?,
+            initialSubjectTeachers:
+                data['subjectTeachers'] != null
+                    ? Map<String, dynamic>.from(data['subjectTeachers'])
+                    : {},
+          ),
     );
 
     if (result != null && mounted) {
@@ -109,10 +108,10 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
             .collection('classes')
             .doc(classDoc.id)
             .update({
-          "classTeacherId": result['classTeacherId'],
-          "subjectTeachers": result['subjectTeachers'],
-          "updatedAt": FieldValue.serverTimestamp(),
-        });
+              "classTeacherId": result['classTeacherId'],
+              "subjectTeachers": result['subjectTeachers'],
+              "updatedAt": FieldValue.serverTimestamp(),
+            });
 
         _teacherNameCache.clear();
 
@@ -146,25 +145,26 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
   }) async {
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(title),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete'),
+              ),
+            ],
           ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete'),
-          ),
-        ],
-      ),
     );
     return result == true;
   }
@@ -173,11 +173,13 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
     final data = classDoc.data() as Map<String, dynamic>? ?? {};
     final className = data['class']?.toString() ?? 'Unknown';
     final section = data['section']?.toString() ?? '';
-    final label = _hasApplicableSection(section) ? '$className - $section' : className;
+    final label =
+        _hasApplicableSection(section) ? '$className - $section' : className;
 
     final confirmed = await _confirmDelete(
       title: 'Delete class?',
-      message: 'Are you sure you want to delete "$label"? This action cannot be undone.',
+      message:
+          'Are you sure you want to delete "$label"? This action cannot be undone.',
     );
     if (!confirmed || !mounted) return;
 
@@ -185,9 +187,9 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
       await _classesCollection.doc(classDoc.id).delete();
       if (!mounted) return;
       setState(() => _selectedClassIds.remove(classDoc.id));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$label deleted successfully')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label deleted successfully')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -204,7 +206,8 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
     final count = _selectedClassIds.length;
     final confirmed = await _confirmDelete(
       title: 'Delete selected classes?',
-      message: 'Delete $count selected class${count == 1 ? '' : 'es'}? This action cannot be undone.',
+      message:
+          'Delete $count selected class${count == 1 ? '' : 'es'}? This action cannot be undone.',
     );
     if (!confirmed || !mounted) return;
 
@@ -252,58 +255,80 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
 
   @override
   Widget build(BuildContext context) {
+    final selectedCount = _selectedClassIds.length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FC),
       appBar: AppBar(
-        title: const Text(
-          "Class Management",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF172554),
         elevation: 0,
-        actions: [
-          if (_selectedClassIds.isNotEmpty)
-            IconButton(
-              tooltip: 'Delete ${_selectedClassIds.length} selected classes',
-              onPressed: _isDeleting ? null : _deleteSelectedClasses,
-              icon: _isDeleting
-                  ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-                  : Badge(
-                label: Text('${_selectedClassIds.length}'),
-                child: const Icon(Icons.delete_sweep_rounded),
+        surfaceTintColor: Colors.white,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Class Management',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF172554),
+                letterSpacing: -0.3,
               ),
             ),
-          if (_selectedClassIds.isNotEmpty)
+            SizedBox(height: 2),
+            Text(
+              'Manage classes and teacher assignments',
+              style: TextStyle(
+                fontSize: 11,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (selectedCount > 0)
+            IconButton(
+              tooltip: 'Delete $selectedCount selected classes',
+              onPressed: _isDeleting ? null : _deleteSelectedClasses,
+              icon:
+                  _isDeleting
+                      ? const SizedBox(
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : Badge(
+                        label: Text('$selectedCount'),
+                        child: const Icon(
+                          Icons.delete_sweep_rounded,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+            ),
+          if (selectedCount > 0)
             IconButton(
               tooltip: 'Clear selection',
-              onPressed: _isDeleting
-                  ? null
-                  : () => setState(() => _selectedClassIds.clear()),
+              onPressed:
+                  _isDeleting
+                      ? null
+                      : () => setState(() => _selectedClassIds.clear()),
               icon: const Icon(Icons.close_rounded),
             ),
           IconButton(
-            icon:
-            _isRefreshing
-                ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-                : const Icon(Icons.refresh),
+            tooltip: 'Refresh',
             onPressed: _isRefreshing ? null : _refreshData,
-            tooltip: "Refresh",
+            icon:
+                _isRefreshing
+                    ? const SizedBox(
+                      width: 19,
+                      height: 19,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                    : const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
@@ -311,9 +336,9 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
           _buildSearchBar(),
           Expanded(
             child:
-            _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _buildClassList(),
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _buildClassList(),
           ),
         ],
       ),
@@ -322,38 +347,45 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
 
   Widget _buildSearchBar() {
     return Container(
-      margin: const EdgeInsets.all(16),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       child: TextField(
         decoration: InputDecoration(
-          hintText: "Search by class name...",
-          prefixIcon: const Icon(Icons.search, color: Colors.blue),
+          hintText: 'Search classes or sections',
+          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: Color(0xFF64748B),
+            size: 21,
+          ),
           suffixIcon:
-          _searchText.isNotEmpty
-              ? IconButton(
-            icon: const Icon(Icons.clear),
-            onPressed: () => setState(() => _searchText = ""),
-          )
-              : null,
+              _searchText.isNotEmpty
+                  ? IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                    onPressed: () => setState(() => _searchText = ''),
+                  )
+                  : null,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: const Color(0xFFF5F7FB),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 15,
+          ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.blue, width: 1),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF315FEA), width: 1.4),
           ),
         ),
-        onChanged: (value) => setState(() => _searchText = value.toLowerCase()),
+        onChanged:
+            (value) => setState(() => _searchText = value.toLowerCase().trim()),
       ),
     );
   }
@@ -362,12 +394,12 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
     return StreamBuilder<QuerySnapshot>(
       key: ValueKey('class_list_${widget.schoolId}'),
       stream:
-      FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('classes')
-          .orderBy('class')
-          .snapshots(),
+          FirebaseFirestore.instance
+              .collection('schools')
+              .doc(widget.schoolId)
+              .collection('classes')
+              .orderBy('class')
+              .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -410,11 +442,11 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
         }
 
         final docs =
-        snapshot.data!.docs.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          final name = "${data['class']} ${data['section']}".toLowerCase();
-          return name.contains(_searchText);
-        }).toList();
+            snapshot.data!.docs.where((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              final name = "${data['class']} ${data['section']}".toLowerCase();
+              return name.contains(_searchText);
+            }).toList();
 
         if (docs.isEmpty) {
           return Center(
@@ -432,7 +464,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
         return RefreshIndicator(
           onRefresh: _refreshData,
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             itemCount: docs.length,
             itemBuilder: (context, index) {
               final doc = docs[index];
@@ -446,30 +478,45 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
-                elevation: 2,
+                color: Colors.white,
+                elevation: 0,
+                clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: Color(0xFFE8EDF5)),
                 ),
                 child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  childrenPadding: EdgeInsets.zero,
+                  collapsedShape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(18)),
+                  ),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(18)),
+                  ),
                   leading: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Checkbox(
                         value: _selectedClassIds.contains(doc.id),
-                        onChanged: (value) =>
-                            _toggleClassSelection(doc.id, value ?? false),
+                        onChanged:
+                            (value) =>
+                                _toggleClassSelection(doc.id, value ?? false),
                         activeColor: Colors.blue,
                       ),
                       Container(
                         width: 42,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade100,
+                          color: const Color(0xFFEFF4FF),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           Icons.class_,
-                          color: Colors.blue.shade700,
+                          color: const Color(0xFF315FEA),
                           size: 25,
                         ),
                       ),
@@ -480,25 +527,69 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                         ? "$className - ${section.toString().trim()}"
                         : className.toString(),
                     style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF172554),
                     ),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit, color: Colors.blue),
-                        onPressed: () => _showEditDialog(doc),
-                        tooltip: "Edit Class",
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Colors.red,
+                      // Subtle blue edit action.
+                      Tooltip(
+                        message: 'Edit class',
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF4FF),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: const Color(0xFFDCE7FF)),
+                          ),
+                          child: IconButton(
+                            onPressed: () => _showEditDialog(doc),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 36,
+                              height: 36,
+                            ),
+                            splashRadius: 19,
+                            icon: const Icon(
+                              Icons.edit_rounded,
+                              size: 17,
+                              color: Color(0xFF315FEA),
+                            ),
+                          ),
                         ),
-                        onPressed: _isDeleting ? null : () => _deleteClass(doc),
-                        tooltip: "Delete Class",
+                      ),
+                      const SizedBox(width: 8),
+                      // Soft red delete action, visually distinct from edit.
+                      Tooltip(
+                        message: 'Delete class',
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF1F2),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: const Color(0xFFFFD9DE)),
+                          ),
+                          child: IconButton(
+                            onPressed:
+                                _isDeleting ? null : () => _deleteClass(doc),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 36,
+                              height: 36,
+                            ),
+                            splashRadius: 19,
+                            icon: const Icon(
+                              Icons.delete_rounded,
+                              size: 17,
+                              color: Color(0xFFDC2626),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -512,7 +603,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.blue.shade50,
+                              color: const Color(0xFFF3F6FF),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -522,7 +613,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         "Class Teacher",
@@ -534,9 +625,9 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                       const SizedBox(height: 2),
                                       FutureBuilder(
                                         future:
-                                        classTeacherId != null
-                                            ? getTeacherName(classTeacherId)
-                                            : Future.value("Not Assigned"),
+                                            classTeacherId != null
+                                                ? getTeacherName(classTeacherId)
+                                                : Future.value("Not Assigned"),
                                         builder: (context, snapshot) {
                                           return Text(
                                             snapshot.data ?? "Loading...",
@@ -587,7 +678,7 @@ class _ClassManagementPageState extends State<ClassManagementPage> {
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             entry.key,
@@ -734,10 +825,10 @@ class _EditClassDialogState extends State<EditClassDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: Row(
         children: [
-          const Icon(Icons.edit, color: Colors.blue),
+          const Icon(Icons.edit_outlined, color: Color(0xFF315FEA)),
           const SizedBox(width: 8),
           Text(
             _hasApplicableSection(widget.section)
@@ -764,11 +855,11 @@ class _EditClassDialogState extends State<EditClassDialog> {
                 width: double.infinity,
                 child: StreamBuilder<QuerySnapshot>(
                   stream:
-                  FirebaseFirestore.instance
-                      .collection('schools')
-                      .doc(widget.schoolId)
-                      .collection('teachers')
-                      .snapshots(),
+                      FirebaseFirestore.instance
+                          .collection('schools')
+                          .doc(widget.schoolId)
+                          .collection('teachers')
+                          .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
@@ -806,7 +897,7 @@ class _EditClassDialogState extends State<EditClassDialog> {
                       ],
                       onChanged:
                           (value) =>
-                          setState(() => _selectedClassTeacher = value),
+                              setState(() => _selectedClassTeacher = value),
                     );
                   },
                 ),
@@ -876,7 +967,7 @@ class _EditClassDialogState extends State<EditClassDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: const Color(0xFFF3F6FF),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.blue.shade200),
                 ),
@@ -906,11 +997,11 @@ class _EditClassDialogState extends State<EditClassDialog> {
                     const SizedBox(height: 8),
                     StreamBuilder<QuerySnapshot>(
                       stream:
-                      FirebaseFirestore.instance
-                          .collection('schools')
-                          .doc(widget.schoolId)
-                          .collection('teachers')
-                          .snapshots(),
+                          FirebaseFirestore.instance
+                              .collection('schools')
+                              .doc(widget.schoolId)
+                              .collection('teachers')
+                              .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
@@ -938,17 +1029,17 @@ class _EditClassDialogState extends State<EditClassDialog> {
                             ),
                           ),
                           items:
-                          teachers.map((t) {
-                            final data = t.data() as Map<String, dynamic>;
-                            return DropdownMenuItem(
-                              value: t.id,
-                              child: Text(data['name'] ?? 'Unknown'),
-                            );
-                          }).toList(),
+                              teachers.map((t) {
+                                final data = t.data() as Map<String, dynamic>;
+                                return DropdownMenuItem(
+                                  value: t.id,
+                                  child: Text(data['name'] ?? 'Unknown'),
+                                );
+                              }).toList(),
                           onChanged:
                               (value) => setState(
                                 () => _selectedTeacherForSubject = value,
-                          ),
+                              ),
                         );
                       },
                     ),
@@ -998,12 +1089,12 @@ class _EditClassDialogState extends State<EditClassDialog> {
     if (id.isEmpty) return "Not Assigned";
     try {
       final doc =
-      await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('teachers')
-          .doc(id)
-          .get();
+          await FirebaseFirestore.instance
+              .collection('schools')
+              .doc(widget.schoolId)
+              .collection('teachers')
+              .doc(id)
+              .get();
       return doc.exists ? (doc.data()?['name'] ?? "Unknown") : "Unknown";
     } catch (e) {
       return "Unknown";

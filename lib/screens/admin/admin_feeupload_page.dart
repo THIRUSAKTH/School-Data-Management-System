@@ -21,12 +21,26 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _individualAmountController =
-      TextEditingController();
+  TextEditingController();
   final TextEditingController _discountController = TextEditingController();
   final TextEditingController _remarksController = TextEditingController();
 
-  String _selectedClass = "Class 6";
-  String _selectedSection = "A";
+  String _selectedClass = "";
+  String _selectedSection = "NA";
+
+  // Keep class and section choices consistent with Create Class / Add Student.
+  // Class records are stored in schools/{schoolId}/classes.
+  List<String> _availableClasses = [];
+  final Map<String, List<String>> _classSections = {};
+  List<String> _availableSections = [];
+  bool _isLoadingClasses = true;
+
+  bool get _selectedClassHasSections =>
+      _availableSections.isNotEmpty &&
+          !_availableSections.every((section) => section.toUpperCase() == "NA");
+
+  String get _selectedSectionValue =>
+      _selectedClassHasSections ? _selectedSection : "NA";
   String _selectedFeeType = "Tuition Fee";
   DateTime? _dueDate;
   bool _isRecurring = false;
@@ -42,24 +56,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   String? _selectedStudentId;
   String? _selectedStudentName;
   List<Map<String, dynamic>> _studentsInClass = [];
-
-  // FIXED: Removed duplicate "Class 6"
-  final List<String> _classes = [
-    "LKG",
-    "UKG",
-    "Class 1",
-    "Class 2",
-    "Class 3",
-    "Class 4",
-    "Class 5",
-    "Class 6",
-    "Class 7",
-    "Class 8",
-    "Class 9",
-    "Class 10",
-  ];
-
-  final List<String> _sections = ["A", "B", "C", "D"];
 
   final List<String> _feeTypes = [
     "Tuition Fee",
@@ -92,8 +88,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _loadStudentCount();
-    _loadStudentsInClass();
+    _loadAvailableClasses();
   }
 
   @override
@@ -107,49 +102,186 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
     super.dispose();
   }
 
-  Future<void> _loadStudentCount() async {
+  Future<void> _loadAvailableClasses() async {
+    if (!mounted) return;
+    setState(() => _isLoadingClasses = true);
+
     try {
-      final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .where('section', isEqualTo: _selectedSection)
-              .get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection("schools")
+          .doc(widget.schoolId)
+          .collection("classes")
+          .get();
+
+      final Map<String, Set<String>> classSections = {};
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final className = (data["class"] ??
+            data["className"] ??
+            data["name"] ??
+            "")
+            .toString()
+            .trim();
+
+        if (className.isEmpty) continue;
+
+        final section = (data["section"] ?? "NA")
+            .toString()
+            .trim()
+            .toUpperCase();
+
+        classSections.putIfAbsent(className, () => <String>{}).add(
+          section.isEmpty ? "NA" : section,
+        );
+      }
+
+      if (!mounted) return;
+
+      final sortedClasses = classSections.keys.toList()..sort();
+      final Map<String, List<String>> normalizedSections = {};
+
+      for (final className in sortedClasses) {
+        final sections = classSections[className]!.toList()..sort();
+        normalizedSections[className] = sections;
+      }
 
       setState(() {
-        _studentCount = studentsSnapshot.docs.length;
+        _classSections
+          ..clear()
+          ..addAll(normalizedSections);
+
+        _availableClasses = sortedClasses;
+        _selectedClass = sortedClasses.isNotEmpty ? sortedClasses.first : "";
+        _updateSectionsForClass(_selectedClass);
       });
+
+      await Future.wait([
+        _loadStudentCount(),
+        _loadStudentsInClass(),
+      ]);
     } catch (e) {
-      debugPrint('Error loading student count: $e');
+      debugPrint("Error loading school classes: $e");
+      if (mounted) {
+        _showMessage("Unable to load classes. Please refresh and try again.",
+            isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingClasses = false);
+    }
+  }
+
+  void _updateSectionsForClass(String className) {
+    final storedSections =
+    List<String>.from(_classSections[className] ?? const <String>[]);
+
+    final actualSections = storedSections
+        .map((section) => section.trim().toUpperCase())
+        .where((section) => section.isNotEmpty && section != "NA")
+        .toSet()
+        .toList()
+      ..sort();
+
+    _availableSections = actualSections;
+    _selectedSection = actualSections.isEmpty ? "NA" : actualSections.first;
+  }
+
+  void _onClassChanged(String value) {
+    setState(() {
+      _selectedClass = value;
+      _updateSectionsForClass(value);
+      _selectedStudentId = null;
+      _selectedStudentName = null;
+    });
+
+    _loadStudentCount();
+    _loadStudentsInClass();
+    _updateTotal();
+  }
+
+  void _onSectionChanged(String value) {
+    setState(() {
+      _selectedSection = value;
+      _selectedStudentId = null;
+      _selectedStudentName = null;
+    });
+
+    _loadStudentCount();
+    _loadStudentsInClass();
+    _updateTotal();
+  }
+
+  Future<void> _loadStudentCount() async {
+    if (_selectedClass.isEmpty) {
+      if (mounted) setState(() => _studentCount = 0);
+      return;
+    }
+
+    final requestedClass = _selectedClass;
+    final requestedSection = _selectedSectionValue;
+
+    try {
+      final studentsSnapshot = await FirebaseFirestore.instance
+          .collection("schools")
+          .doc(widget.schoolId)
+          .collection("students")
+          .where("class", isEqualTo: requestedClass)
+          .where("section", isEqualTo: requestedSection)
+          .get();
+
+      if (!mounted ||
+          requestedClass != _selectedClass ||
+          requestedSection != _selectedSectionValue) {
+        return;
+      }
+      setState(() => _studentCount = studentsSnapshot.docs.length);
+    } catch (e) {
+      debugPrint("Error loading student count: $e");
     }
   }
 
   Future<void> _loadStudentsInClass() async {
-    try {
-      final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .where('section', isEqualTo: _selectedSection)
-              .get();
+    if (_selectedClass.isEmpty) {
+      if (mounted) setState(() => _studentsInClass = []);
+      return;
+    }
 
+    final requestedClass = _selectedClass;
+    final requestedSection = _selectedSectionValue;
+
+    try {
+      final studentsSnapshot = await FirebaseFirestore.instance
+          .collection("schools")
+          .doc(widget.schoolId)
+          .collection("students")
+          .where("class", isEqualTo: requestedClass)
+          .where("section", isEqualTo: requestedSection)
+          .get();
+
+      final students = studentsSnapshot.docs.map((doc) {
+        final data = doc.data();
+        return <String, dynamic>{
+          "id": doc.id,
+          "name": data["name"] ?? "Unknown",
+          "rollNo": data["rollNo"] ?? "",
+        };
+      }).toList();
+
+      if (!mounted ||
+          requestedClass != _selectedClass ||
+          requestedSection != _selectedSectionValue) {
+        return;
+      }
       setState(() {
-        _studentsInClass =
-            studentsSnapshot.docs.map((doc) {
-              final data = doc.data();
-              return {
-                'id': doc.id,
-                'name': data['name'] ?? 'Unknown',
-                'rollNo': data['rollNo'] ?? '',
-              };
-            }).toList();
+        _studentsInClass = students;
+        if (_selectedStudentId != null &&
+            !students.any((student) => student["id"] == _selectedStudentId)) {
+          _selectedStudentId = null;
+          _selectedStudentName = null;
+        }
       });
     } catch (e) {
-      debugPrint('Error loading students: $e');
+      debugPrint("Error loading students: $e");
     }
   }
 
@@ -169,43 +301,141 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-      appBar: AppBar(
-        title: const Text("Fee Management"),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        bottom: TabBar(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: const Color(0xFF5B45B5),
+          secondary: const Color(0xFF8B78D6),
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F6FB),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFFF8F9FD),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          labelStyle: const TextStyle(
+            color: Color(0xFF667085),
+            fontWeight: FontWeight.w500,
+          ),
+          hintStyle: const TextStyle(color: Color(0xFF98A2B3)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE4E7EC)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE4E7EC)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: Color(0xFF6B55C6),
+              width: 1.6,
+            ),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF5F6FB),
+        appBar: AppBar(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFF43318F),
+          titleSpacing: 20,
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Fee Management',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .2,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Manage, publish and track student fees',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: () {
+                _loadAvailableClasses();
+                _updateTotal();
+              },
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            const SizedBox(width: 6),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(66),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.white.withValues(alpha: .12)),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                labelColor: const Color(0xFF49369B),
+                unselectedLabelColor: Colors.white.withValues(alpha: .82),
+                labelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                tabs: const [
+                  Tab(
+                    height: 48,
+                    icon: Icon(Icons.cloud_upload_outlined, size: 18),
+                    text: 'Bulk Upload',
+                  ),
+                  Tab(
+                    height: 48,
+                    icon: Icon(Icons.person_outline_rounded, size: 18),
+                    text: 'Individual',
+                  ),
+                  Tab(
+                    height: 48,
+                    icon: Icon(Icons.history_rounded, size: 18),
+                    text: 'History',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        body: TabBarView(
           controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(icon: Icon(Icons.upload_file), text: "Bulk Upload"),
-            Tab(icon: Icon(Icons.person), text: "Individual"),
-            Tab(icon: Icon(Icons.history), text: "History"),
+          children: [
+            _buildBulkUploadTab(),
+            _buildIndividualTab(),
+            _buildHistoryTab(),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              _loadStudentCount();
-              _updateTotal();
-              _loadStudentsInClass();
-            },
-            tooltip: "Refresh",
-          ),
-        ],
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildBulkUploadTab(),
-          _buildIndividualTab(),
-          _buildHistoryTab(),
-        ],
       ),
     );
   }
@@ -268,14 +498,14 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purple],
+          colors: [Color(0xFF43318F), Color(0xFF7864CF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.deepPurple.withOpacity(0.3),
+            color: Colors.deepPurple.withValues(alpha: 0.3),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -296,7 +526,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
           Text(
             "Publish fees for an entire class at once",
             style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               fontSize: 14,
             ),
           ),
@@ -312,31 +542,42 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
         children: [
           _sectionTitle("Select Class & Section", Icons.class_),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _dropdown("Class", _selectedClass, (value) {
-                  setState(() {
-                    _selectedClass = value;
-                  });
-                  _loadStudentCount();
-                  _loadStudentsInClass();
-                  _updateTotal();
-                }),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _dropdown("Section", _selectedSection, (value) {
-                  setState(() {
-                    _selectedSection = value;
-                  });
-                  _loadStudentCount();
-                  _loadStudentsInClass();
-                  _updateTotal();
-                }),
-              ),
-            ],
-          ),
+          if (_isLoadingClasses)
+            const LinearProgressIndicator()
+          else if (_availableClasses.isEmpty)
+            const Text(
+              "No classes found. Create a class first.",
+              style: TextStyle(color: Colors.redAccent),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: _dropdown("Class", _selectedClass, _onClassChanged),
+                ),
+                if (_selectedClassHasSections) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _dropdown(
+                      "Section",
+                      _selectedSection,
+                      _onSectionChanged,
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: "Section",
+                        prefixIcon: Icon(Icons.remove_circle_outline),
+                      ),
+                      child: Text("Not Applicable (NA)"),
+                    ),
+                  ),
+                ],
+              ],
+            ),
         ],
       ),
     );
@@ -532,7 +773,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
           _sectionTitle("Summary", Icons.summarize),
           const SizedBox(height: 16),
           _summaryRow("Fee Type", _selectedFeeType),
-          _summaryRow("Class/Section", "$_selectedClass - $_selectedSection"),
+          _summaryRow("Class/Section", "$_selectedClass - $_selectedSectionValue"),
           _summaryRow("Students", _studentCount.toString()),
           _summaryRow(
             "Amount per Student",
@@ -575,7 +816,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purple],
+          colors: [Color(0xFF43318F), Color(0xFF7864CF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -609,31 +850,50 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
         children: [
           _sectionTitle("Select Student", Icons.person_search),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _dropdown("Class", _selectedClass, (value) {
-                  setState(() {
-                    _selectedClass = value;
-                    _selectedStudentId = null;
-                  });
-                  _loadStudentsInClass();
-                }),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _dropdown("Section", _selectedSection, (value) {
-                  setState(() {
-                    _selectedSection = value;
-                    _selectedStudentId = null;
-                  });
-                  _loadStudentsInClass();
-                }),
-              ),
-            ],
-          ),
+          if (_isLoadingClasses)
+            const LinearProgressIndicator()
+          else if (_availableClasses.isEmpty)
+            const Text(
+              "No classes found. Create a class first.",
+              style: TextStyle(color: Colors.redAccent),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: _dropdown("Class", _selectedClass, _onClassChanged),
+                ),
+                if (_selectedClassHasSections) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _dropdown(
+                      "Section",
+                      _selectedSection,
+                      _onSectionChanged,
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: "Section",
+                        prefixIcon: Icon(Icons.remove_circle_outline),
+                      ),
+                      child: Text("Not Applicable (NA)"),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           const SizedBox(height: 12),
-          _studentDropdown(),
+          if (_studentsInClass.isEmpty && !_isLoadingClasses)
+            const Text(
+              "No students found for the selected class and section.",
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            )
+          else
+            _studentDropdown(),
         ],
       ),
     );
@@ -645,17 +905,18 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       hint: const Text("Select Student"),
       isExpanded: true,
       items:
-          _studentsInClass.map((student) {
-            return DropdownMenuItem<String>(
-              value: student['id'],
-              child: Text("${student['rollNo']} - ${student['name']}"),
-            );
-          }).toList(),
+      _studentsInClass.map((student) {
+        return DropdownMenuItem<String>(
+          value: student['id'],
+          child: Text("${student['rollNo']} - ${student['name']}"),
+        );
+      }).toList(),
       onChanged: (value) {
         setState(() {
           _selectedStudentId = value;
-          final selected = _studentsInClass.firstWhere((s) => s['id'] == value);
-          _selectedStudentName = selected['name'];
+          final selected = _studentsInClass.where((s) => s['id'] == value);
+          _selectedStudentName =
+          selected.isNotEmpty ? selected.first['name']?.toString() : null;
         });
       },
       decoration: InputDecoration(
@@ -685,13 +946,13 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
 
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('student_fees')
-              .where('studentId', isEqualTo: _selectedStudentId)
-              .where('status', isEqualTo: 'pending')
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('student_fees')
+          .where('studentId', isEqualTo: _selectedStudentId)
+          .where('status', isEqualTo: 'pending')
+          .snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const SizedBox();
@@ -761,7 +1022,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
                   leading: const Icon(Icons.receipt, size: 16),
                   title: Text(data['feeType'] ?? 'Fee'),
                   subtitle: Text(
-                    "Due: ${(data['dueDate'] as Timestamp).toDate().toString().split(' ')[0]}",
+                    "Due: ${data['dueDate'] is Timestamp ? DateFormat('dd MMM yyyy').format((data['dueDate'] as Timestamp).toDate()) : 'Not set'}",
                   ),
                   trailing: Text("₹${(data['remainingAmount'] ?? 0).toInt()}"),
                 );
@@ -834,22 +1095,27 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       height: 52,
       child: ElevatedButton.icon(
         icon:
-            _isLoading
-                ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-                : const Icon(Icons.save),
+        _isLoading
+            ? const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2,
+          ),
+        )
+            : const Icon(Icons.save),
         label: const Text("Apply Adjustment"),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepPurple,
+          backgroundColor: const Color(0xFF5B45B5),
           foregroundColor: Colors.white,
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(15),
           ),
         ),
         onPressed: _isLoading ? null : _applyIndividualAdjustment,
@@ -861,13 +1127,13 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   Widget _buildFeeHistory() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('fees')
-              .orderBy('createdAt', descending: true)
-              .limit(50)
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('fees')
+          .orderBy('createdAt', descending: true)
+          .limit(50)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -923,8 +1189,11 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: Color(0xFFEAECF2)),
                 ),
+                elevation: 0,
+                color: Colors.white,
                 child: InkWell(
                   onTap: () => _showFeeDetails(data),
                   borderRadius: BorderRadius.circular(16),
@@ -1080,62 +1349,62 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Text(data['type'] ?? 'Fee Details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _detailRow(
+              "Class/Section",
+              "${data['class']} - ${data['section']}",
             ),
-            title: Text(data['type'] ?? 'Fee Details'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _detailRow(
-                  "Class/Section",
-                  "${data['class']} - ${data['section']}",
-                ),
-                _detailRow(
-                  "Amount per Student",
-                  "₹${(data['amount'] as num).toInt()}",
-                ),
-                _detailRow("Total Students", "${data['totalStudents']}"),
-                _detailRow(
-                  "Total Amount",
-                  "₹${(data['totalAmount'] as num).toInt()}",
-                ),
-                if (data['discount'] != null && data['discount'] > 0)
-                  _detailRow(
-                    "Discount per Student",
-                    "₹${(data['discount'] as num).toInt()}",
-                  ),
-                if (data['lateFee'] != null && data['lateFee'] > 0)
-                  _detailRow(
-                    "Late Fee per Day",
-                    "₹${(data['lateFee'] as num).toInt()}",
-                  ),
-                if (data['dueDate'] != null)
-                  _detailRow(
-                    "Due Date",
-                    DateFormat(
-                      'dd MMM yyyy',
-                    ).format((data['dueDate'] as Timestamp).toDate()),
-                  ),
-                _detailRow(
-                  "Created On",
-                  DateFormat(
-                    'dd MMM yyyy, hh:mm a',
-                  ).format((data['createdAt'] as Timestamp).toDate()),
-                ),
-                if (data['description'] != null &&
-                    data['description'].toString().isNotEmpty)
-                  _detailRow("Description", data['description']),
-              ],
+            _detailRow(
+              "Amount per Student",
+              "₹${(data['amount'] as num).toInt()}",
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Close"),
+            _detailRow("Total Students", "${data['totalStudents']}"),
+            _detailRow(
+              "Total Amount",
+              "₹${(data['totalAmount'] as num).toInt()}",
+            ),
+            if (data['discount'] != null && data['discount'] > 0)
+              _detailRow(
+                "Discount per Student",
+                "₹${(data['discount'] as num).toInt()}",
               ),
-            ],
+            if (data['lateFee'] != null && data['lateFee'] > 0)
+              _detailRow(
+                "Late Fee per Day",
+                "₹${(data['lateFee'] as num).toInt()}",
+              ),
+            if (data['dueDate'] != null)
+              _detailRow(
+                "Due Date",
+                DateFormat(
+                  'dd MMM yyyy',
+                ).format((data['dueDate'] as Timestamp).toDate()),
+              ),
+            _detailRow(
+              "Created On",
+              DateFormat(
+                'dd MMM yyyy, hh:mm a',
+              ).format((data['createdAt'] as Timestamp).toDate()),
+            ),
+            if (data['description'] != null &&
+                data['description'].toString().isNotEmpty)
+              _detailRow("Description", data['description']),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close"),
           ),
+        ],
+      ),
     );
   }
 
@@ -1165,7 +1434,8 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   // ================= COMMON WIDGETS =================
   Widget _card({required Widget child}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
       child: child,
     );
@@ -1174,12 +1444,13 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFEAECF2)),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+          color: const Color(0xFF26315C).withValues(alpha: .045),
+          blurRadius: 22,
+          offset: const Offset(0, 7),
         ),
       ],
     );
@@ -1188,22 +1459,37 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
   Widget _sectionTitle(String text, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: Colors.deepPurple),
-        const SizedBox(width: 8),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0EDFF),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, size: 19, color: const Color(0xFF5B45B5)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF20243A),
+              letterSpacing: .1,
+            ),
+          ),
         ),
       ],
     );
   }
 
   Widget _summaryRow(
-    String label,
-    String value, {
-    bool isBold = false,
-    Color? color,
-  }) {
+      String label,
+      String value, {
+        bool isBold = false,
+        Color? color,
+      }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -1231,17 +1517,17 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
 
   // FIXED: Simplified dropdown method
   Widget _dropdown(
-    String label,
-    String value,
-    ValueChanged<String> onChanged, {
-    List<String>? items,
-  }) {
+      String label,
+      String value,
+      ValueChanged<String> onChanged, {
+        List<String>? items,
+      }) {
     List<String> itemList;
 
     if (label == "Class") {
-      itemList = _classes;
+      itemList = _availableClasses;
     } else if (label == "Section") {
-      itemList = _sections;
+      itemList = _availableSections;
     } else if (label == "Fee Type") {
       itemList = _feeTypes;
     } else if (label == "Recurring Period") {
@@ -1256,10 +1542,12 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       value: itemList.contains(value) ? value : null,
       isExpanded: true,
       items:
-          itemList.map((item) {
-            return DropdownMenuItem<String>(value: item, child: Text(item));
-          }).toList(),
-      onChanged: (v) => onChanged(v!),
+      itemList.map((item) {
+        return DropdownMenuItem<String>(value: item, child: Text(item));
+      }).toList(),
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
       decoration: InputDecoration(
         labelText: label,
         filled: true,
@@ -1359,7 +1647,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
 
       if (pendingFees.docs.isEmpty) {
         _showMessage("No pending fees for this student", isError: true);
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
         return;
       }
 
@@ -1446,7 +1734,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
     } catch (e) {
       _showMessage("Error: $e", isError: true);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -1482,7 +1770,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       // Create main fee document
       final feeDoc = await schoolRef.collection('fees').add({
         "class": _selectedClass,
-        "section": _selectedSection,
+        "section": _selectedSectionValue,
         "type": _selectedFeeType,
         "description": _descriptionController.text.trim(),
         "amount": amount,
@@ -1501,7 +1789,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       final students = await schoolRef
           .collection('students')
           .where('class', isEqualTo: _selectedClass)
-          .where('section', isEqualTo: _selectedSection)
+          .where('section', isEqualTo: _selectedSectionValue)
           .get();
 
       // Create individual fee records for each student AND collect parent UIDs for notifications
@@ -1551,7 +1839,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
 
       // Create notification title and body
       final notificationTitle = "💰 Fee Alert: $feeType";
-      final notificationBody = "Amount: ₹$feeAmount | Due: $formattedDueDate | Class: $_selectedClass-$_selectedSection";
+      final notificationBody = "Amount: ₹$feeAmount | Due: $formattedDueDate | Class: $_selectedClass-$_selectedSectionValue";
 
       // Also create in-app notification for each student in the notifications collection
       int notificationSentCount = 0;
@@ -1573,7 +1861,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
               'amount': feeAmount,
               'dueDate': _dueDate!.toIso8601String(),
               'className': _selectedClass,
-              'section': _selectedSection,
+              'section': _selectedSectionValue,
               'studentId': studentId,
               'studentName': studentName,
             },
@@ -1618,7 +1906,7 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
     } catch (e) {
       _showMessage("Error: $e", isError: true);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
   void _showMessage(String message, {bool isError = false}) {
@@ -1638,22 +1926,27 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       height: 52,
       child: ElevatedButton.icon(
         icon:
-            _isLoading
-                ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-                : const Icon(Icons.upload),
+        _isLoading
+            ? const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2,
+          ),
+        )
+            : const Icon(Icons.upload),
         label: Text(_isLoading ? "Publishing..." : "Publish Fee"),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepPurple,
+          backgroundColor: const Color(0xFF5B45B5),
           foregroundColor: Colors.white,
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(15),
           ),
         ),
         onPressed: _isLoading ? null : _publishFee,

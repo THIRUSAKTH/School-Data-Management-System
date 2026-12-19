@@ -49,46 +49,114 @@ class _ExamManagementPageState extends State<ExamManagementPage>
 
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF14264D);
+    const blue = Color(0xFF2856D8);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FC),
       appBar: AppBar(
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        title: const Text(
-          "Exam Management",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(icon: Icon(Icons.quiz), text: "Exams"),
-            Tab(icon: Icon(Icons.edit_note), text: "Marks Entry"),
-            Tab(icon: Icon(Icons.assessment), text: "Results"),
+        automaticallyImplyLeading: true,
+        toolbarHeight: 68,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.white,
+        foregroundColor: navy,
+        surfaceTintColor: Colors.white,
+        titleSpacing: 8,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Exam Management',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Manage exams, marks and results',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: Color(0xFF7A869A), fontWeight: FontWeight.w500),
+            ),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.download),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Export feature coming soon")),
-              );
-            },
-            tooltip: "Export Results",
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: Material(
+                color: const Color(0xFFF1F4FA),
+                borderRadius: BorderRadius.circular(12),
+                child: IconButton(
+                  tooltip: 'Export Results',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.file_download_outlined, size: 21),
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Export feature coming soon')),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [_buildExamsList(), _buildMarksEntry(), _buildResultsView()],
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Container(
+              height: 54,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F4FA),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: const Color(0xFFE8EDF5)),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                indicator: BoxDecoration(
+                  color: navy,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x1A14264D), blurRadius: 6, offset: Offset(0, 2)),
+                  ],
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                labelColor: Colors.white,
+                unselectedLabelColor: const Color(0xFF68758D),
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                labelPadding: EdgeInsets.zero,
+                tabs: const [
+                  Tab(icon: Icon(Icons.assignment_outlined, size: 17), text: 'Exams'),
+                  Tab(icon: Icon(Icons.edit_note_rounded, size: 18), text: 'Marks Entry'),
+                  Tab(icon: Icon(Icons.query_stats_rounded, size: 17), text: 'Results'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [_buildExamsList(), _buildMarksEntry(), _buildResultsView()],
+            ),
+          ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _createExamDialog,
-        child: const Icon(Icons.add),
-        tooltip: "Create New Exam",
+        backgroundColor: blue,
+        foregroundColor: Colors.white,
+        elevation: 3,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Create Exam', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -97,12 +165,12 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   Widget _buildExamsList() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('exams')
-              .orderBy('createdAt', descending: true)
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('exams')
+          .orderBy('createdAt', descending: true)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text("Error: ${snapshot.error}"));
@@ -150,165 +218,55 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   }
 
   Widget _buildExamCard(String examId, Map<String, dynamic> data) {
+    final progress = _calculateProgress(data).clamp(0.0, 1.0);
+    final typeColor = _getExamTypeColor(data['examType']?.toString());
+    final subjects = data['subjects'];
+    final subjectCount = subjects is List ? subjects.length : 0;
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: _cardDecoration(),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _viewExamDetails(examId, data),
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _getExamTypeColor(data['examType']).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        data['examType'] ?? 'Exam',
-                        style: TextStyle(
-                          color: _getExamTypeColor(data['examType']),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    PopupMenuButton(
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit, size: 18),
-                              SizedBox(width: 8),
-                              Text("Edit"),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete, size: 18, color: Colors.red),
-                              SizedBox(width: 8),
-                              Text("Delete", style: TextStyle(color: Colors.red)),
-                            ],
-                          ),
-                        ),
-                      ],
-                      onSelected: (value) {
-                        if (value == 'edit') {
-                          _editExam(examId, data);
-                        } else if (value == 'delete') {
-                          _deleteExam(examId);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  data['examName'] ?? 'Unnamed Exam',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.calendar_today, size: 14, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        _formatDate(data['startDate']),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward, size: 12, color: Colors.grey),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        _formatDate(data['endDate']),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.class_, size: 14, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        data['className'] ?? 'All Classes',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Icon(Icons.subject, size: 14, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        "${data['subjects']?.length ?? 0} Subjects",
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: _calculateProgress(data),
-                  backgroundColor: Colors.grey.shade200,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "${(_calculateProgress(data) * 100).toInt()}% Complete",
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                    ),
-                    Text(
-                      "${data['marksEntered'] ?? 0}/${data['totalMarks'] ?? 0} Subjects",
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE8EDF5)), boxShadow: const [BoxShadow(color: Color(0x080E2450), blurRadius: 18, offset: Offset(0, 6))]),
+      child: InkWell(
+        onTap: () => _viewExamDetails(examId, data),
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: typeColor.withValues(alpha: .10), borderRadius: BorderRadius.circular(30)), child: Text(data['examType']?.toString() ?? 'Exam', style: TextStyle(color: typeColor, fontWeight: FontWeight.w800, fontSize: 11))),
+              const Spacer(),
+              PopupMenuButton<String>(icon: const Icon(Icons.more_horiz, color: Color(0xFF68758D)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit exam')), PopupMenuItem(value: 'delete', child: Text('Delete exam'))], onSelected: (v) { if (v == 'edit') _editExam(examId, data); if (v == 'delete') _deleteExam(examId); }),
+            ]),
+            const SizedBox(height: 10),
+            Text(data['examName']?.toString() ?? 'Unnamed Exam', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+            const SizedBox(height: 13),
+            Wrap(spacing: 16, runSpacing: 9, children: [
+              _examMeta(Icons.calendar_month_outlined, '${_formatDate(data['startDate'])} – ${_formatDate(data['endDate'])}'),
+              _examMeta(Icons.class_outlined, data['className']?.toString() ?? 'All Classes'),
+              _examMeta(Icons.menu_book_outlined, '$subjectCount Subjects'),
+            ]),
+            const SizedBox(height: 18),
+            Row(children: [const Text('Completion', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF52617A))), const Spacer(), Text('${(progress * 100).toInt()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF2856D8)))]),
+            const SizedBox(height: 8),
+            ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: const Color(0xFFEDF1F7), valueColor: const AlwaysStoppedAnimation(Color(0xFF2856D8)))),
+            const SizedBox(height: 8),
+            Text('${data['marksEntered'] ?? 0} of ${data['totalMarks'] ?? subjectCount} subjects completed', style: const TextStyle(fontSize: 11, color: Color(0xFF7B879B))),
+          ]),
         ),
       ),
     );
   }
+
+  Widget _examMeta(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF7B879B)), const SizedBox(width: 6), Text(text, style: const TextStyle(fontSize: 11, color: Color(0xFF68758D), fontWeight: FontWeight.w500))]);
   // ================= MARKS ENTRY TAB =================
   Widget _buildMarksEntry() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('exams')
-              .orderBy('createdAt', descending: true)
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('exams')
+          .orderBy('createdAt', descending: true)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text("Error: ${snapshot.error}"));
@@ -358,71 +316,28 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   }
 
   Widget _buildMarksEntryCard(String examId, Map<String, dynamic> data) {
-    final subjects = List<String>.from(data['subjects'] ?? []);
-    final maxMarksRaw = data['maxMarks'] ?? [];
-    final List<int> maxMarks =
-        maxMarksRaw.map<int>((e) => (e as num).toInt()).toList();
-
+    final rawSubjects = data['subjects'];
+    final subjects = rawSubjects is List ? List<String>.from(rawSubjects) : <String>[];
+    final rawMax = data['maxMarks'];
+    final maxMarks = rawMax is List ? rawMax.map<int>((e) => e is num ? e.toInt() : 0).toList() : <int>[];
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: _cardDecoration(),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              data['examName'] ?? 'Unnamed Exam',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              "${data['className'] ?? 'Class'} - ${data['examType'] ?? 'Exam'}",
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
-            const Text(
-              "Subjects",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...List.generate(subjects.length, (index) {
-              final isCompleted =
-                  data['completedSubjects']?.contains(subjects[index]) ?? false;
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor:
-                      isCompleted ? Colors.green.shade100 : Colors.blue.shade50,
-                  child: Icon(
-                    isCompleted ? Icons.check : Icons.edit,
-                    size: 18,
-                    color: isCompleted ? Colors.green : Colors.blue,
-                  ),
-                ),
-                title: Text(subjects[index]),
-                subtitle: Text("Max Marks: ${maxMarks[index]}"),
-                trailing: ElevatedButton(
-                  onPressed:
-                      () => _enterMarks(
-                        examId,
-                        data,
-                        subjects[index],
-                        maxMarks[index],
-                        index,
-                      ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isCompleted ? Colors.green : Colors.blue,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(isCompleted ? "Edit" : "Enter Marks"),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
+      margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE8EDF5)), boxShadow: const [BoxShadow(color: Color(0x080E2450), blurRadius: 18, offset: Offset(0, 6))]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(data['examName']?.toString() ?? 'Unnamed Exam', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+        const SizedBox(height: 5), Text('${data['className'] ?? 'Class'}  •  ${data['examType'] ?? 'Exam'}', style: const TextStyle(color: Color(0xFF7B879B), fontSize: 12)),
+        const Divider(height: 26, color: Color(0xFFEEF1F6)),
+        if (subjects.isEmpty) const Text('No subjects configured for this exam.', style: TextStyle(color: Color(0xFF7B879B))),
+        ...List.generate(subjects.length, (index) {
+          final completed = (data['completedSubjects'] is List) && (data['completedSubjects'] as List).contains(subjects[index]);
+          final maximum = index < maxMarks.length ? maxMarks[index] : 0;
+          return Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(children: [
+            Container(width: 38, height: 38, decoration: BoxDecoration(color: completed ? const Color(0xFFE8F7EF) : const Color(0xFFEEF3FF), borderRadius: BorderRadius.circular(12)), child: Icon(completed ? Icons.check_rounded : Icons.edit_note_rounded, color: completed ? const Color(0xFF159653) : const Color(0xFF2856D8))),
+            const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(subjects[index], style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF263653))), const SizedBox(height: 3), Text('Maximum $maximum marks', style: const TextStyle(fontSize: 11, color: Color(0xFF8994A7)))])),
+            OutlinedButton(onPressed: maximum > 0 ? () => _enterMarks(examId, data, subjects[index], maximum, index) : null, style: OutlinedButton.styleFrom(foregroundColor: completed ? const Color(0xFF159653) : const Color(0xFF2856D8), side: BorderSide(color: completed ? const Color(0xFFB8E5CC) : const Color(0xFFD5DFFF)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))), child: Text(completed ? 'Edit' : 'Enter')),
+          ]));
+        }),
+      ]),
     );
   }
 
@@ -430,12 +345,12 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   Widget _buildResultsView() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('exams')
-              .orderBy('createdAt', descending: true)
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('exams')
+          .orderBy('createdAt', descending: true)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text("Error: ${snapshot.error}"));
@@ -580,10 +495,10 @@ class _ExamManagementPageState extends State<ExamManagementPage>
       MaterialPageRoute(
         builder:
             (context) => ExamResultDetailsPage(
-              schoolId: widget.schoolId,
-              examId: examId,
-              examData: examData,
-            ),
+          schoolId: widget.schoolId,
+          examId: examId,
+          examData: examData,
+        ),
       ),
     );
   }
@@ -863,10 +778,10 @@ class _ExamManagementPageState extends State<ExamManagementPage>
     );
   }
   void _addSubjectsDialog(
-    StateSetter setState,
-    List<String> subjects,
-    List<int> maxMarks,
-  ) {
+      StateSetter setState,
+      List<String> subjects,
+      List<int> maxMarks,
+      ) {
     final subjectController = TextEditingController();
     final marksController = TextEditingController();
 
@@ -874,68 +789,68 @@ class _ExamManagementPageState extends State<ExamManagementPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text("Add Subject"),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: subjectController,
-                  decoration: const InputDecoration(
-                    labelText: "Subject Name",
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                  ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Add Subject"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: subjectController,
+              decoration: const InputDecoration(
+                labelText: "Subject Name",
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: marksController,
-                  decoration: const InputDecoration(
-                    labelText: "Max Marks",
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                  ),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+              ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Cancel"),
+            const SizedBox(height: 12),
+            TextField(
+              controller: marksController,
+              decoration: const InputDecoration(
+                labelText: "Max Marks",
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
               ),
-              ElevatedButton(
-                onPressed: () {
-                  if (subjectController.text.isNotEmpty &&
-                      marksController.text.isNotEmpty) {
-                    setState(() {
-                      subjects.add(subjectController.text);
-                      maxMarks.add(int.parse(marksController.text));
-                    });
-                    Navigator.pop(context);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          "Please enter both subject name and max marks",
-                        ),
-                        backgroundColor: Colors.orange,
-                      ),
-                    );
-                  }
-                },
-                child: const Text("Add"),
-              ),
-            ],
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
           ),
+          ElevatedButton(
+            onPressed: () {
+              if (subjectController.text.isNotEmpty &&
+                  marksController.text.isNotEmpty) {
+                setState(() {
+                  subjects.add(subjectController.text);
+                  maxMarks.add(int.parse(marksController.text));
+                });
+                Navigator.pop(context);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      "Please enter both subject name and max marks",
+                    ),
+                    backgroundColor: Colors.orange,
+                  ),
+                );
+              }
+            },
+            child: const Text("Add"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1050,25 +965,25 @@ class _ExamManagementPageState extends State<ExamManagementPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text("Delete Exam"),
-            content: const Text(
-              "Are you sure you want to delete this exam? This action cannot be undone.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Delete"),
-              ),
-            ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Delete Exam"),
+        content: const Text(
+          "Are you sure you want to delete this exam? This action cannot be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
     );
 
     if (confirm == true) {
@@ -1101,24 +1016,24 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   }
 
   void _enterMarks(
-    String examId,
-    Map<String, dynamic> examData,
-    String subject,
-    int maxMarks,
-    int subjectIndex,
-  ) {
+      String examId,
+      Map<String, dynamic> examData,
+      String subject,
+      int maxMarks,
+      int subjectIndex,
+      ) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder:
             (context) => MarksEntryPage(
-              schoolId: widget.schoolId,
-              examId: examId,
-              examData: examData,
-              subject: subject,
-              maxMarks: maxMarks,
-              subjectIndex: subjectIndex,
-            ),
+          schoolId: widget.schoolId,
+          examId: examId,
+          examData: examData,
+          subject: subject,
+          maxMarks: maxMarks,
+          subjectIndex: subjectIndex,
+        ),
       ),
     ).then((_) => setState(() {}));
   }
@@ -1127,7 +1042,8 @@ class _ExamManagementPageState extends State<ExamManagementPage>
   double _calculateProgress(Map<String, dynamic> data) {
     final entered = (data['marksEntered'] ?? 0).toDouble();
     final total = (data['totalMarks'] ?? 1).toDouble();
-    return entered / total;
+    if (total <= 0) return 0.0;
+    return (entered / total).clamp(0.0, 1.0);
   }
 
   String _formatDate(dynamic date) {
@@ -1156,48 +1072,48 @@ class _ExamManagementPageState extends State<ExamManagementPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Text(data['examName'] ?? 'Exam Details'),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _infoRow("Exam Type", data['examType'] ?? 'N/A'),
-                  _infoRow("Class", data['className'] ?? 'N/A'),
-                  _infoRow("Start Date", _formatDate(data['startDate'])),
-                  _infoRow("End Date", _formatDate(data['endDate'])),
-                  const Divider(),
-                  const Text(
-                    "Subjects:",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Text(data['examName'] ?? 'Exam Details'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _infoRow("Exam Type", data['examType'] ?? 'N/A'),
+              _infoRow("Class", data['className'] ?? 'N/A'),
+              _infoRow("Start Date", _formatDate(data['startDate'])),
+              _infoRow("End Date", _formatDate(data['endDate'])),
+              const Divider(),
+              const Text(
+                "Subjects:",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ...List.generate(data['subjects']?.length ?? 0, (index) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Text("• ${data['subjects'][index]}"),
+                      const Spacer(),
+                      Text("Max: ${data['maxMarks'][index]}"),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  ...List.generate(data['subjects']?.length ?? 0, (index) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Text("• ${data['subjects'][index]}"),
-                          const Spacer(),
-                          Text("Max: ${data['maxMarks'][index]}"),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Close"),
-              ),
+                );
+              }),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1225,19 +1141,7 @@ class _ExamManagementPageState extends State<ExamManagementPage>
     );
   }
 
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
-    );
-  }
+  BoxDecoration _cardDecoration() => BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE8EDF5)), boxShadow: const [BoxShadow(color: Color(0x080E2450), blurRadius: 18, offset: Offset(0, 6))]);
 }
 
 // ================= MARKS ENTRY PAGE =================
@@ -1286,12 +1190,12 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
   Future<void> _loadData() async {
     try {
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: widget.examData['className'])
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: widget.examData['className'])
+          .get();
 
       if (studentsSnapshot.docs.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1305,21 +1209,21 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
       }
 
       final marksSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('exams')
-              .doc(widget.examId)
-              .collection('marks')
-              .where('subject', isEqualTo: widget.subject)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('exams')
+          .doc(widget.examId)
+          .collection('marks')
+          .where('subject', isEqualTo: widget.subject)
+          .get();
 
       for (var student in studentsSnapshot.docs) {
         final studentId = student.id;
         _controllers[studentId] = TextEditingController();
 
         final existingMark = marksSnapshot.docs.firstWhere(
-          (doc) => doc.id == studentId,
+              (doc) => doc.id == studentId,
           orElse: () => null as dynamic,
         );
 
@@ -1344,207 +1248,35 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-      appBar: AppBar(
-        title: Text("Enter Marks - ${widget.subject}"),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: _isSaving ? null : _saveMarks,
-            tooltip: "Save All",
-          ),
-        ],
+      backgroundColor: const Color(0xFFF5F7FC),
+      appBar: AppBar(backgroundColor: Colors.white, foregroundColor: const Color(0xFF172B4D), elevation: 0, title: Text('Marks • ${widget.subject}', style: const TextStyle(fontWeight: FontWeight.w800)), actions: [IconButton(onPressed: _isSaving ? null : _saveMarks, icon: const Icon(Icons.save_outlined), tooltip: 'Save marks')]),
+      body: _isLoading ? const Center(child: CircularProgressIndicator()) : StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('schools').doc(widget.schoolId).collection('students').where('class', isEqualTo: widget.examData['className']).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return Center(child: Text('Unable to load students: ${snapshot.error}'));
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text('No students found in this class'));
+          final students = snapshot.data!.docs;
+          return RefreshIndicator(onRefresh: _loadData, child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 110), children: [
+            Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF172B4D), Color(0xFF2856D8)]), borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.examData['examName']?.toString() ?? 'Exam', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 5), Text('${widget.examData['className'] ?? 'Class'}  •  ${students.length} students', style: const TextStyle(color: Colors.white70)), const SizedBox(height: 14), Text('${widget.subject}  |  Maximum ${widget.maxMarks} marks', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))]),),
+            const SizedBox(height: 16),
+            ...students.map((student) {
+              final data = student.data() as Map<String, dynamic>; final id = student.id;
+              return Container(margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE8EDF5))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [CircleAvatar(backgroundColor: const Color(0xFFEEF3FF), foregroundColor: const Color(0xFF2856D8), child: Text(data['rollNo']?.toString() ?? '?', style: const TextStyle(fontWeight: FontWeight.w800))), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(data['name']?.toString() ?? 'Unknown student', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF263653))), Text('Roll No: ${data['rollNo'] ?? 'N/A'}', style: const TextStyle(fontSize: 11, color: Color(0xFF8994A7)))]))]),
+                const SizedBox(height: 14),
+                TextField(controller: _controllers[id], keyboardType: const TextInputType.numberWithOptions(decimal: false), decoration: InputDecoration(labelText: 'Marks obtained', suffixText: '/ ${widget.maxMarks}', filled: true, fillColor: const Color(0xFFF8FAFD), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5EAF2))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5EAF2))))),
+                const SizedBox(height: 10),
+                TextFormField(initialValue: _remarks[id] ?? '', onChanged: (v) => _remarks[id] = v, decoration: InputDecoration(labelText: 'Remarks (optional)', filled: true, fillColor: const Color(0xFFF8FAFD), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5EAF2))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5EAF2))))),
+              ]));
+            }),
+          ]));
+        },
       ),
-      body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : StreamBuilder<QuerySnapshot>(
-                stream:
-                    FirebaseFirestore.instance
-                        .collection('schools')
-                        .doc(widget.schoolId)
-                        .collection('students')
-                        .where('class', isEqualTo: widget.examData['className'])
-                        .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                    return const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.people_outline,
-                            size: 64,
-                            color: Colors.grey,
-                          ),
-                          SizedBox(height: 16),
-                          Text("No students found in this class"),
-                        ],
-                      ),
-                    );
-                  }
-
-                  final students = snapshot.data!.docs;
-
-                  return RefreshIndicator(
-                    onRefresh: _loadData,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: students.length,
-                      itemBuilder: (context, index) {
-                        final student = students[index];
-                        final data = student.data() as Map<String, dynamic>;
-                        final studentId = student.id;
-
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    CircleAvatar(
-                                      backgroundColor: Colors.blue.shade100,
-                                      child: Text(
-                                        data['rollNo']?.toString() ?? '?',
-                                        style: TextStyle(
-                                          color: Colors.blue.shade700,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            data['name'] ?? 'Unknown',
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          Text(
-                                            "Roll No: ${data['rollNo'] ?? 'N/A'}",
-                                            style: TextStyle(
-                                              color: Colors.grey.shade600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _controllers[studentId],
-                                        decoration: InputDecoration(
-                                          labelText: "Marks Obtained",
-                                          suffixText: "/${widget.maxMarks}",
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 8,
-                                              ),
-                                        ),
-                                        keyboardType: TextInputType.number,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: TextField(
-                                        onChanged:
-                                            (value) =>
-                                                _remarks[studentId] = value,
-                                        decoration: InputDecoration(
-                                          labelText: "Remarks (Optional)",
-                                          hintText:
-                                              "e.g., Excellent, Needs Improvement",
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 12,
-                                                vertical: 8,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton.icon(
-            onPressed: _isSaving ? null : _saveMarks,
-            icon:
-                _isSaving
-                    ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    )
-                    : const Icon(Icons.save),
-            label: Text(_isSaving ? "Saving..." : "Save All Marks"),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: SizedBox(height: 52, child: ElevatedButton.icon(onPressed: _isSaving ? null : _saveMarks, icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded), label: Text(_isSaving ? 'Saving marks...' : 'Save All Marks'), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2856D8), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))))),
     );
   }
 
@@ -1809,26 +1541,26 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
   Future<void> _loadResults() async {
     try {
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: widget.examData['className'])
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: widget.examData['className'])
+          .get();
 
       final marksSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('exams')
-              .doc(widget.examId)
-              .collection('marks')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('exams')
+          .doc(widget.examId)
+          .collection('marks')
+          .get();
 
       final subjects = List<String>.from(widget.examData['subjects'] ?? []);
       final maxMarksRaw = widget.examData['maxMarks'] ?? [];
       final List<int> maxMarks =
-          maxMarksRaw.map<int>((e) => (e as num).toInt()).toList();
+      maxMarksRaw.map<int>((e) => (e as num).toInt()).toList();
 
       List<Map<String, dynamic>> results = [];
 
@@ -1864,7 +1596,7 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
           }
 
           final double percentage =
-              maxMark > 0 ? (obtained / maxMark) * 100 : 0.0;
+          maxMark > 0 ? (obtained / maxMark) * 100 : 0.0;
 
           subjectMarks[subject] = {
             'obtained': obtained,
@@ -1875,7 +1607,7 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
         }
 
         final double overallPercentage =
-            totalMax > 0 ? (totalObtained / totalMax) * 100 : 0.0;
+        totalMax > 0 ? (totalObtained / totalMax) * 100 : 0.0;
         final String overallGrade = _calculateGrade(overallPercentage);
 
         results.add({
@@ -1891,7 +1623,7 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
       }
 
       results.sort(
-        (a, b) => (b['overallPercentage'] as double).compareTo(
+            (a, b) => (b['overallPercentage'] as double).compareTo(
           a['overallPercentage'] as double,
         ),
       );
@@ -1930,67 +1662,67 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
         pageFormat: PdfPageFormat.a4,
         header:
             (context) => pw.Column(
-              children: [
-                pw.Text(
-                  'Exam Results - ${widget.examData['examName']}',
-                  style: pw.TextStyle(
-                    fontSize: 24,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Text(
-                  '${widget.examData['className']} • ${widget.examData['examType']}',
-                  style: pw.TextStyle(fontSize: 14),
-                ),
-                pw.Divider(),
-              ],
+          children: [
+            pw.Text(
+              'Exam Results - ${widget.examData['examName']}',
+              style: pw.TextStyle(
+                fontSize: 24,
+                fontWeight: pw.FontWeight.bold,
+              ),
             ),
+            pw.SizedBox(height: 10),
+            pw.Text(
+              '${widget.examData['className']} • ${widget.examData['examType']}',
+              style: pw.TextStyle(fontSize: 14),
+            ),
+            pw.Divider(),
+          ],
+        ),
         build:
             (context) => [
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'Result Summary',
-                style: pw.TextStyle(
-                  fontSize: 18,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 10),
-              pw.Table(
-                border: pw.TableBorder.all(),
+          pw.SizedBox(height: 20),
+          pw.Text(
+            'Result Summary',
+            style: pw.TextStyle(
+              fontSize: 18,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Table(
+            border: pw.TableBorder.all(),
+            children: [
+              pw.TableRow(
                 children: [
-                  pw.TableRow(
-                    children: [
-                      _pdfHeaderCell('Rank'),
-                      _pdfHeaderCell('Roll No'),
-                      _pdfHeaderCell('Student Name'),
-                      _pdfHeaderCell('Total'),
-                      _pdfHeaderCell('Percentage'),
-                      _pdfHeaderCell('Grade'),
-                    ],
-                  ),
-                  ..._results.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final result = entry.value;
-                    return pw.TableRow(
-                      children: [
-                        _pdfCell('${index + 1}'),
-                        _pdfCell(result['rollNo'].toString()),
-                        _pdfCell(result['name']),
-                        _pdfCell(
-                          '${result['totalObtained']}/${result['totalMax']}',
-                        ),
-                        _pdfCell(
-                          '${(result['overallPercentage'] as double).toStringAsFixed(1)}%',
-                        ),
-                        _pdfCell(result['overallGrade']),
-                      ],
-                    );
-                  }).toList(),
+                  _pdfHeaderCell('Rank'),
+                  _pdfHeaderCell('Roll No'),
+                  _pdfHeaderCell('Student Name'),
+                  _pdfHeaderCell('Total'),
+                  _pdfHeaderCell('Percentage'),
+                  _pdfHeaderCell('Grade'),
                 ],
               ),
+              ..._results.asMap().entries.map((entry) {
+                final index = entry.key;
+                final result = entry.value;
+                return pw.TableRow(
+                  children: [
+                    _pdfCell('${index + 1}'),
+                    _pdfCell(result['rollNo'].toString()),
+                    _pdfCell(result['name']),
+                    _pdfCell(
+                      '${result['totalObtained']}/${result['totalMax']}',
+                    ),
+                    _pdfCell(
+                      '${(result['overallPercentage'] as double).toStringAsFixed(1)}%',
+                    ),
+                    _pdfCell(result['overallGrade']),
+                  ],
+                );
+              }).toList(),
             ],
+          ),
+        ],
       ),
     );
     await Printing.layoutPdf(onLayout: (format) async => pdf.save());
@@ -2027,194 +1759,194 @@ class _ExamResultDetailsPageState extends State<ExamResultDetailsPage> {
         ],
       ),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _results.isEmpty
-              ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.assessment, size: 80, color: Colors.grey),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "No results available",
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _results.isEmpty
+          ? Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.assessment, size: 80, color: Colors.grey),
+            const SizedBox(height: 16),
+            const Text(
+              "No results available",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      )
+          : RefreshIndicator(
+        onRefresh: _loadResults,
+        child: ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: _results.length,
+          itemBuilder: (context, index) {
+            final result = _results[index];
+            final rank = index + 1;
+            final percentage = result['overallPercentage'] as double;
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: ExpansionTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color:
+                    rank <= 3
+                        ? Colors.amber.shade100
+                        : Colors.blue.shade100,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Center(
+                    child: Text(
+                      rank.toString(),
                       style: TextStyle(
-                        fontSize: 18,
                         fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color:
+                        rank <= 3
+                            ? Colors.amber.shade800
+                            : Colors.blue,
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              )
-              : RefreshIndicator(
-                onRefresh: _loadResults,
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _results.length,
-                  itemBuilder: (context, index) {
-                    final result = _results[index];
-                    final rank = index + 1;
-                    final percentage = result['overallPercentage'] as double;
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: ExpansionTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
+                title: Text(
+                  result['name'],
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text("Roll No: ${result['rollNo']}"),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: percentage >= 60 ? Colors.green : Colors.red,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    result['overallGrade'],
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color:
-                                rank <= 3
-                                    ? Colors.amber.shade100
-                                    : Colors.blue.shade100,
-                            borderRadius: BorderRadius.circular(20),
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Center(
-                            child: Text(
-                              rank.toString(),
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                                color:
-                                    rank <= 3
-                                        ? Colors.amber.shade800
-                                        : Colors.blue,
+                          child: Row(
+                            mainAxisAlignment:
+                            MainAxisAlignment.spaceAround,
+                            children: [
+                              _statItem(
+                                "Total",
+                                "${result['totalObtained']}/${result['totalMax']}",
                               ),
-                            ),
+                              _statItem(
+                                "Percentage",
+                                "${percentage.toStringAsFixed(1)}%",
+                              ),
+                              _statItem(
+                                "Grade",
+                                result['overallGrade'],
+                              ),
+                            ],
                           ),
                         ),
-                        title: Text(
-                          result['name'],
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        const SizedBox(height: 16),
+                        const Text(
+                          "Subject-wise Marks",
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        subtitle: Text("Roll No: ${result['rollNo']}"),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: percentage >= 60 ? Colors.green : Colors.red,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            result['overallGrade'],
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue.shade50,
-                                    borderRadius: BorderRadius.circular(12),
+                        const SizedBox(height: 8),
+                        ...List.generate(
+                          (result['subjectMarks'] as Map).keys.length,
+                              (subIndex) {
+                            final subject = (result['subjectMarks']
+                            as Map)
+                                .keys
+                                .elementAt(subIndex);
+                            final marks =
+                            result['subjectMarks'][subject];
+                            final percentage =
+                            marks['percentage'] as double;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color:
+                                percentage >= 60
+                                    ? Colors.green.shade50
+                                    : Colors.red.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      subject,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceAround,
-                                    children: [
-                                      _statItem(
-                                        "Total",
-                                        "${result['totalObtained']}/${result['totalMax']}",
-                                      ),
-                                      _statItem(
-                                        "Percentage",
-                                        "${percentage.toStringAsFixed(1)}%",
-                                      ),
-                                      _statItem(
-                                        "Grade",
-                                        result['overallGrade'],
-                                      ),
-                                    ],
+                                  Text(
+                                    "${marks['obtained']}/${marks['max']}",
                                   ),
-                                ),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  "Subject-wise Marks",
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 8),
-                                ...List.generate(
-                                  (result['subjectMarks'] as Map).keys.length,
-                                  (subIndex) {
-                                    final subject = (result['subjectMarks']
-                                            as Map)
-                                        .keys
-                                        .elementAt(subIndex);
-                                    final marks =
-                                        result['subjectMarks'][subject];
-                                    final percentage =
-                                        marks['percentage'] as double;
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            percentage >= 60
-                                                ? Colors.green.shade50
-                                                : Colors.red.shade50,
-                                        borderRadius: BorderRadius.circular(8),
+                                  const SizedBox(width: 16),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                      percentage >= 60
+                                          ? Colors.green
+                                          : Colors.red,
+                                      borderRadius:
+                                      BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      marks['grade'],
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 10,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              subject,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            "${marks['obtained']}/${marks['max']}",
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  percentage >= 60
-                                                      ? Colors.green
-                                                      : Colors.red,
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: Text(
-                                              marks['grade'],
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+            );
+          },
+        ),
+      ),
     );
   }
 

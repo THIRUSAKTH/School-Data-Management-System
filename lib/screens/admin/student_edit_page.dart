@@ -19,17 +19,16 @@ class StudentEditPage extends StatefulWidget {
 class _StudentEditPageState extends State<StudentEditPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // Controllers
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _classController = TextEditingController();
-  final TextEditingController _sectionController = TextEditingController();
-  final TextEditingController _rollController = TextEditingController();
-  final TextEditingController _admissionNoController = TextEditingController();
-  final TextEditingController _parentNameController = TextEditingController();
-  final TextEditingController _parentPhoneController = TextEditingController();
-  final TextEditingController _parentEmailController = TextEditingController();
-  final TextEditingController _bloodGroupController = TextEditingController();
-  final TextEditingController _addressController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _classController = TextEditingController();
+  final _sectionController = TextEditingController();
+  final _rollController = TextEditingController();
+  final _admissionNoController = TextEditingController();
+  final _parentNameController = TextEditingController();
+  final _parentPhoneController = TextEditingController();
+  final _parentEmailController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _dobController = TextEditingController();
 
   DateTime? _dob;
   String? _selectedGender;
@@ -38,20 +37,22 @@ class _StudentEditPageState extends State<StudentEditPage> {
   String? _selectedBloodGroup;
   bool _isLoading = true;
   bool _isUpdating = false;
+  String? _loadError;
 
   final List<String> _genders = ['Male', 'Female', 'Other'];
   final List<String> _bloodGroups = [
-    'A+',
-    'A-',
-    'B+',
-    'B-',
-    'O+',
-    'O-',
-    'AB+',
-    'AB-',
+    'A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-',
   ];
   List<String> _availableClasses = [];
-  final List<String> _availableSections = ['A', 'B', 'C', 'D'];
+  // NA is available when a class does not use sections.
+  // Existing section names are retained when loading older student records.
+  final List<String> _availableSections = ['A', 'B', 'C', 'D', 'NA'];
+
+  CollectionReference<Map<String, dynamic>> get _studentsCollection =>
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('students');
 
   @override
   void initState() {
@@ -70,103 +71,124 @@ class _StudentEditPageState extends State<StudentEditPage> {
     _parentNameController.dispose();
     _parentPhoneController.dispose();
     _parentEmailController.dispose();
-    _bloodGroupController.dispose();
     _addressController.dispose();
+    _dobController.dispose();
     super.dispose();
   }
 
   Future<void> _loadAvailableClasses() async {
     try {
-      final classesSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('classes')
-              .get();
-
-      if (classesSnapshot.docs.isNotEmpty) {
-        setState(() {
-          _availableClasses =
-              classesSnapshot.docs
-                  .map(
-                    (doc) =>
-                        doc['name'] as String? ?? doc['class'] as String? ?? '',
-                  )
-                  .where((name) => name.isNotEmpty)
-                  .toList();
-        });
-      }
+      final snapshot = await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('classes')
+          .get();
+      final classes = snapshot.docs
+          .map((doc) =>
+          (doc.data()['name'] ?? doc.data()['class'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      if (!mounted) return;
+      setState(() {
+        _availableClasses = classes;
+        if (_selectedClass != null &&
+            _selectedClass!.isNotEmpty &&
+            !_availableClasses.contains(_selectedClass)) {
+          _availableClasses.add(_selectedClass!);
+        }
+      });
     } catch (e) {
       debugPrint('Error loading classes: $e');
     }
   }
 
-  // Helper method to normalize blood group (B+ve -> B+)
-  String _normalizeBloodGroup(String? bloodGroup) {
-    if (bloodGroup == null) return '';
-    // Convert B+ve to B+, A+ve to A+, etc.
-    String normalized = bloodGroup
-        .replaceAll('+ve', '+')
-        .replaceAll('-ve', '-');
-    return normalized;
+  String _normalizeBloodGroup(String? value) {
+    if (value == null) return '';
+    return value.replaceAll('+ve', '+').replaceAll('-ve', '-').trim();
   }
 
   Future<void> _loadStudent() async {
-    setState(() => _isLoading = true);
-
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
     try {
-      final doc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .doc(widget.studentId)
-              .get();
-
+      final doc = await _studentsCollection.doc(widget.studentId).get();
+      if (!mounted) return;
       if (!doc.exists) {
-        _showError("Student not found");
-        if (mounted) Navigator.pop(context);
+        setState(() {
+          _isLoading = false;
+          _loadError = 'Student record could not be found.';
+        });
         return;
       }
 
-      final data = doc.data()!;
-
-      _nameController.text = data['name'] ?? '';
-      _selectedClass = data['class'];
-      _selectedSection = data['section'];
-      _rollController.text = data['rollNo'] ?? '';
-      _admissionNoController.text = data['admissionNo'] ?? '';
-      _parentNameController.text = data['parentName'] ?? '';
-      _parentPhoneController.text = data['parentPhone'] ?? '';
-      _parentEmailController.text = data['parentEmail'] ?? '';
-
-      // Normalize blood group from Firestore
-      final rawBloodGroup = data['bloodGroup'] as String?;
-      _selectedBloodGroup = _normalizeBloodGroup(rawBloodGroup);
-
-      _addressController.text = data['address'] ?? '';
-      _selectedGender = data['gender'];
-
-      if (data['dob'] != null) {
-        _dob = (data['dob'] as Timestamp).toDate();
+      final data = doc.data() ?? <String, dynamic>{};
+      _nameController.text = (data['name'] ?? '').toString();
+      _selectedClass = data['class']?.toString();
+      _classController.text = _selectedClass ?? '';
+      _selectedSection = data['section']?.toString();
+      _sectionController.text = _selectedSection ?? '';
+      // Keep any previously saved/custom section visible in the dropdown.
+      if (_selectedSection != null &&
+          _selectedSection!.trim().isNotEmpty &&
+          !_availableSections.contains(_selectedSection)) {
+        _availableSections.add(_selectedSection!);
       }
-    } catch (e) {
-      _showError("Error loading student: $e");
-    } finally {
+      _rollController.text = (data['rollNo'] ?? '').toString();
+      _admissionNoController.text = (data['admissionNo'] ?? '').toString();
+      _parentNameController.text = (data['parentName'] ?? '').toString();
+      _parentPhoneController.text = (data['parentPhone'] ?? '').toString();
+      _parentEmailController.text = (data['parentEmail'] ?? '').toString();
+      _selectedBloodGroup =
+          _normalizeBloodGroup(data['bloodGroup']?.toString());
+      _addressController.text = (data['address'] ?? '').toString();
+      _selectedGender = _genders.contains(data['gender']) ? data['gender'] : null;
+
+      final rawDob = data['dob'];
+      if (rawDob is Timestamp) {
+        _dob = rawDob.toDate();
+      } else if (rawDob is String && rawDob.isNotEmpty) {
+        _dob = DateTime.tryParse(rawDob);
+        if (_dob == null) {
+          try {
+            _dob = DateFormat('dd/MM/yyyy').parseStrict(rawDob);
+          } catch (_) {}
+        }
+      }
+      _dobController.text =
+      _dob == null ? '' : DateFormat('dd MMM yyyy').format(_dob!);
+
+      if (_selectedClass != null &&
+          _selectedClass!.isNotEmpty &&
+          !_availableClasses.contains(_selectedClass)) {
+        _availableClasses.add(_selectedClass!);
+      }
       setState(() => _isLoading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = 'Unable to load student details. Please try again.';
+      });
+      _showMessage('Error loading student: $e', isError: true);
     }
   }
 
   Future<void> _updateStudent() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isUpdating = true);
-
     try {
       final updateData = <String, dynamic>{
         'name': _nameController.text.trim(),
-        'class': _selectedClass,
-        'section': _selectedSection,
+        'class': _selectedClass ?? _classController.text.trim(),
+        'section': _selectedSection ?? _sectionController.text.trim(),
         'rollNo': _rollController.text.trim(),
         'admissionNo': _admissionNoController.text.trim(),
         'parentName': _parentNameController.text.trim(),
@@ -177,210 +199,388 @@ class _StudentEditPageState extends State<StudentEditPage> {
         'gender': _selectedGender,
         'updatedAt': FieldValue.serverTimestamp(),
       };
-
       if (_dob != null) {
         updateData['dob'] = Timestamp.fromDate(_dob!);
       }
 
-      await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('students')
-          .doc(widget.studentId)
-          .update(updateData);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Student updated successfully"),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.pop(context, true);
-      }
+      await _studentsCollection.doc(widget.studentId).update(updateData);
+      if (!mounted) return;
+      _showMessage('Student details updated successfully.');
+      Navigator.pop(context, true);
     } catch (e) {
-      _showError("Error updating student: $e");
+      if (!mounted) return;
+      _showMessage('Unable to update student: $e', isError: true);
     } finally {
-      setState(() => _isUpdating = false);
+      if (mounted) setState(() => _isUpdating = false);
     }
   }
 
   Future<void> _selectDateOfBirth() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate:
-          _dob ?? DateTime.now().subtract(const Duration(days: 365 * 10)),
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      initialDate: _dob ?? DateTime(now.year - 10, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'SELECT DATE OF BIRTH',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: _primary,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: _ink,
+          ),
+        ),
+        child: child!,
+      ),
     );
-
-    if (picked != null) {
-      setState(() => _dob = picked);
+    if (picked != null && mounted) {
+      setState(() {
+        _dob = picked;
+        _dobController.text = DateFormat('dd MMM yyyy').format(picked);
+      });
     }
   }
 
   Future<void> _confirmDelete() async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text("Delete Student"),
-            content: const Text(
-              "Are you sure you want to delete this student? This action cannot be undone.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Delete"),
-              ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: const Icon(Icons.delete_forever_outlined,
+            color: Color(0xFFDC3545), size: 34),
+        title: const Text('Delete student?'),
+        content: const Text(
+          'This will permanently remove this student record. This action cannot be undone.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
           ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC3545),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete student'),
+          ),
+        ],
+      ),
     );
 
-    if (confirm == true) {
-      setState(() => _isUpdating = true);
-
-      try {
+    if (confirm != true || !mounted) return;
+    setState(() => _isUpdating = true);
+    try {
+      await _studentsCollection.doc(widget.studentId).delete();
+      final className = _selectedClass;
+      if (className != null && className.isNotEmpty) {
         await FirebaseFirestore.instance
             .collection('schools')
             .doc(widget.schoolId)
+            .collection('classes')
+            .doc(className)
             .collection('students')
             .doc(widget.studentId)
             .delete();
-
-        if (_selectedClass != null && _selectedClass!.isNotEmpty) {
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('classes')
-              .doc(_selectedClass)
-              .collection('students')
-              .doc(widget.studentId)
-              .delete();
-        }
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Student deleted successfully"),
-              backgroundColor: Colors.red,
-            ),
-          );
-          Navigator.pop(context, true);
-        }
-      } catch (e) {
-        _showError("Error deleting student: $e");
-        setState(() => _isUpdating = false);
       }
+      if (!mounted) return;
+      _showMessage('Student deleted successfully.');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Unable to delete student: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isUpdating = false);
     }
   }
 
-  void _showError(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red),
-      );
-    }
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isError ? _danger : _success,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ));
   }
+
+  static const Color _primary = Color(0xFF3156A6);
+  static const Color _primaryDark = Color(0xFF1C3266);
+  static const Color _ink = Color(0xFF1D2939);
+  static const Color _muted = Color(0xFF667085);
+  static const Color _line = Color(0xFFE7ECF3);
+  static const Color _canvas = Color(0xFFF5F7FB);
+  static const Color _danger = Color(0xFFDC3545);
+  static const Color _success = Color(0xFF16845B);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: _canvas,
       appBar: AppBar(
-        title: const Text(
-          "Edit Student",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.cyan,
-        foregroundColor: Colors.white,
         elevation: 0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        foregroundColor: _ink,
+        titleSpacing: 8,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Edit student',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Update student information',
+                style: TextStyle(fontSize: 11, color: _muted)),
+          ],
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _confirmDelete,
-            tooltip: "Delete Student",
+            tooltip: 'Delete student',
+            onPressed: _isUpdating || _isLoading ? null : _confirmDelete,
+            icon: const Icon(Icons.delete_outline_rounded, color: _danger),
           ),
+          const SizedBox(width: 8),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: _line),
+        ),
       ),
-      body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildStudentInfoCard(),
-                      const SizedBox(height: 16),
-                      _buildParentInfoCard(),
-                      const SizedBox(height: 16),
-                      _buildAdditionalInfoCard(),
-                      const SizedBox(height: 24),
-                      _buildUpdateButton(),
-                    ],
+      body: _isLoading
+          ? const Center(
+        child: CircularProgressIndicator(color: _primary),
+      )
+          : _loadError != null
+          ? _buildErrorState()
+          : AbsorbPointer(
+        absorbing: _isUpdating,
+        child: Form(
+          key: _formKey,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 900;
+              return SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 32 : 16,
+                  vertical: 24,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1040),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildPageBanner(),
+                        const SizedBox(height: 22),
+                        if (wide)
+                          Row(
+                            crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _buildStudentInfoCard(),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    _buildParentInfoCard(),
+                                    const SizedBox(height: 18),
+                                    _buildAdditionalInfoCard(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildStudentInfoCard(),
+                          const SizedBox(height: 18),
+                          _buildParentInfoCard(),
+                          const SizedBox(height: 18),
+                          _buildAdditionalInfoCard(),
+                        ],
+                        const SizedBox(height: 24),
+                        _buildUpdateButton(),
+                        const SizedBox(height: 20),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildStudentInfoCard() {
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.person_off_outlined, size: 54, color: _muted),
+            const SizedBox(height: 14),
+            Text(_loadError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _loadStudent,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPageBanner() {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [_primaryDark, _primary, Color(0xFF5278C5)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: _primary.withValues(alpha: 0.18),
+            blurRadius: 22,
+            offset: const Offset(0, 9),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+            ),
+            child: const Icon(Icons.manage_accounts_rounded,
+                color: Colors.white, size: 29),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Student details',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    )),
+                SizedBox(height: 5),
+                Text('Keep academic and family information accurate.',
+                    style: TextStyle(
+                        color: Colors.white70, fontSize: 12, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Widget child,
+    Color accent = _primary,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _line),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF172B4D).withValues(alpha: 0.035),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: Colors.cyan.shade100,
-                  borderRadius: BorderRadius.circular(10),
+                  color: accent.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.person, color: Colors.cyan),
+                child: Icon(icon, color: accent, size: 22),
               ),
               const SizedBox(width: 12),
-              const Text(
-                "Student Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            color: _ink,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(subtitle,
+                        style: const TextStyle(color: _muted, fontSize: 11)),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          _buildTextField(
-            _nameController,
-            "Student Name *",
-            Icons.person_outline,
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStudentInfoCard() {
+    return _sectionCard(
+      title: 'Student information',
+      subtitle: 'Personal identity and academic placement',
+      icon: Icons.school_rounded,
+      child: Column(
+        children: [
+          _buildTextField(_nameController, 'Student name *',
+              Icons.person_outline_rounded, required: true),
+          const SizedBox(height: 14),
           _buildClassDropdown(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _buildSectionDropdown(),
-          const SizedBox(height: 12),
-          _buildTextField(_rollController, "Roll Number *", Icons.numbers),
-          const SizedBox(height: 12),
-          _buildTextField(
-            _admissionNoController,
-            "Admission Number",
-            Icons.badge,
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          _buildTextField(_rollController, 'Roll number *',
+              Icons.numbers_rounded, required: true, numeric: true),
+          const SizedBox(height: 14),
+          _buildTextField(_admissionNoController, 'Admission number',
+              Icons.badge_outlined),
+          const SizedBox(height: 14),
           _buildGenderDropdown(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _buildDatePickerField(),
         ],
       ),
@@ -388,328 +588,213 @@ class _StudentEditPageState extends State<StudentEditPage> {
   }
 
   Widget _buildParentInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+    return _sectionCard(
+      title: 'Parent / guardian',
+      subtitle: 'Primary contact information',
+      icon: Icons.family_restroom_rounded,
+      accent: const Color(0xFF16845B),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.cyan.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.family_restroom, color: Colors.cyan),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                "Parent Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildTextField(_parentNameController, "Parent Name", Icons.person),
-          const SizedBox(height: 12),
-          _buildTextField(
-            _parentPhoneController,
-            "Parent Phone",
-            Icons.phone,
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 12),
-          _buildTextField(
-            _parentEmailController,
-            "Parent Email",
-            Icons.email,
-            keyboardType: TextInputType.emailAddress,
-          ),
+          _buildTextField(_parentNameController, 'Parent name',
+              Icons.person_outline_rounded),
+          const SizedBox(height: 14),
+          _buildTextField(_parentPhoneController, 'Parent phone',
+              Icons.phone_outlined, numeric: true, phone: true),
+          const SizedBox(height: 14),
+          _buildTextField(_parentEmailController, 'Parent email',
+              Icons.mail_outline_rounded, email: true),
         ],
       ),
     );
   }
 
   Widget _buildAdditionalInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+    return _sectionCard(
+      title: 'Additional information',
+      subtitle: 'Health and address details',
+      icon: Icons.assignment_ind_outlined,
+      accent: const Color(0xFF9864C8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.cyan.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.info, color: Colors.cyan),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                "Additional Information",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           _buildBloodGroupDropdown(),
-          const SizedBox(height: 12),
-          _buildTextField(
-            _addressController,
-            "Address",
-            Icons.location_on,
-            maxLines: 2,
-          ),
+          const SizedBox(height: 14),
+          _buildTextField(_addressController, 'Residential address',
+              Icons.location_on_outlined, maxLines: 3),
         ],
       ),
     );
   }
 
+  InputDecoration _inputDecoration(String label, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: _muted, fontSize: 13),
+      prefixIcon: Icon(icon, color: _muted, size: 19),
+      filled: true,
+      fillColor: const Color(0xFFFAFBFD),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: _line),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: _line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: _primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: _danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: _danger, width: 1.5),
+      ),
+    );
+  }
+
   Widget _buildTextField(
-    TextEditingController controller,
-    String label,
-    IconData icon, {
-    TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
-  }) {
+      TextEditingController controller,
+      String label,
+      IconData icon, {
+        bool required = false,
+        bool numeric = false,
+        bool phone = false,
+        bool email = false,
+        int maxLines = 1,
+      }) {
     return TextFormField(
       controller: controller,
-      keyboardType: keyboardType,
       maxLines: maxLines,
-      style: const TextStyle(fontSize: 14),
+      keyboardType: email
+          ? TextInputType.emailAddress
+          : (numeric ? TextInputType.phone : TextInputType.text),
+      textCapitalization:
+      email ? TextCapitalization.none : TextCapitalization.words,
+      style: const TextStyle(color: _ink, fontSize: 13),
+      decoration: _inputDecoration(label, icon),
       validator: (value) {
-        if (label.contains('*') && (value == null || value.isEmpty)) {
-          return "This field is required";
+        final text = value?.trim() ?? '';
+        if (required && text.isEmpty) return 'This field is required';
+        if (email && text.isNotEmpty &&
+            !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text)) {
+          return 'Enter a valid email address';
         }
-        if (label.contains('Email') && value != null && value.isNotEmpty) {
-          if (!value.contains('@') || !value.contains('.')) {
-            return "Enter a valid email";
-          }
+        if (phone && text.isNotEmpty &&
+            text.replaceAll(RegExp(r'\D'), '').length < 10) {
+          return 'Enter a valid phone number';
         }
-        if (label.contains('Phone') && value != null && value.isNotEmpty) {
-          if (value.length < 10) {
-            return "Enter a valid phone number (min 10 digits)";
-          }
-        }
-        if (label.contains('Roll Number') &&
-            value != null &&
-            value.isNotEmpty) {
-          if (!RegExp(r'^[0-9]+$').hasMatch(value)) {
-            return "Roll number should contain only numbers";
-          }
+        if (label.toLowerCase().contains('roll number') &&
+            text.isNotEmpty &&
+            !RegExp(r'^[0-9]+$').hasMatch(text)) {
+          return 'Use numbers only';
         }
         return null;
       },
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(fontSize: 13),
-        prefixIcon: Icon(icon, color: Colors.cyan, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.cyan, width: 2),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
     );
   }
 
   Widget _buildClassDropdown() {
     if (_availableClasses.isEmpty) {
-      return _buildTextField(_classController, "Class *", Icons.class_);
+      return _buildTextField(
+        _classController, 'Class *', Icons.class_outlined, required: true,
+      );
     }
-
+    final value = _availableClasses.contains(_selectedClass)
+        ? _selectedClass
+        : null;
     return DropdownButtonFormField<String>(
-      value: _selectedClass,
-      hint: const Text("Select Class *"),
+      value: value,
       isExpanded: true,
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.class_, color: Colors.cyan, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.cyan, width: 2),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-      items:
-          _availableClasses.map((className) {
-            return DropdownMenuItem(value: className, child: Text(className));
-          }).toList(),
-      onChanged: (value) {
-        setState(() {
-          _selectedClass = value;
-        });
-      },
-      validator:
-          (value) => _selectedClass == null ? "Please select a class" : null,
+      decoration: _inputDecoration('Class *', Icons.class_outlined),
+      hint: const Text('Select class'),
+      items: _availableClasses
+          .map((name) => DropdownMenuItem(value: name, child: Text(name)))
+          .toList(),
+      onChanged: (value) => setState(() {
+        _selectedClass = value;
+        _classController.text = value ?? '';
+      }),
+      validator: (value) =>
+      (value ?? _classController.text).trim().isEmpty
+          ? 'Please select a class'
+          : null,
     );
   }
 
   Widget _buildSectionDropdown() {
+    // Build a unique list so an existing value (even a legacy/custom one)
+    // remains selectable and is not lost when this page is edited.
+    final sections = <String>{..._availableSections};
+    final previousSection = _sectionController.text.trim();
+    if (previousSection.isNotEmpty) sections.add(previousSection);
+
     return DropdownButtonFormField<String>(
-      value: _selectedSection,
-      hint: const Text("Select Section *"),
+      value: sections.contains(_selectedSection) ? _selectedSection : null,
       isExpanded: true,
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.group, color: Colors.cyan, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.cyan, width: 2),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-      items:
-          _availableSections.map((section) {
-            return DropdownMenuItem(value: section, child: Text(section));
-          }).toList(),
-      onChanged: (value) {
-        setState(() {
-          _selectedSection = value;
-        });
-      },
-      validator:
-          (value) =>
-              _selectedSection == null ? "Please select a section" : null,
+      decoration: _inputDecoration('Section *', Icons.groups_2_outlined),
+      hint: const Text('Select section'),
+      items: sections.map((section) {
+        return DropdownMenuItem<String>(
+          value: section,
+          child: Text(section == 'NA' ? 'NA (No Section)' : 'Section $section'),
+        );
+      }).toList(),
+      onChanged: (value) => setState(() {
+        _selectedSection = value;
+        _sectionController.text = value ?? '';
+      }),
+      validator: (value) =>
+      (value ?? _sectionController.text).trim().isEmpty
+          ? 'Please select a section or choose NA'
+          : null,
     );
   }
 
   Widget _buildGenderDropdown() {
     return DropdownButtonFormField<String>(
       value: _selectedGender,
-      hint: const Text("Select Gender"),
       isExpanded: true,
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.people, color: Colors.cyan, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.cyan, width: 2),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-      items:
-          _genders.map((gender) {
-            return DropdownMenuItem(value: gender, child: Text(gender));
-          }).toList(),
-      onChanged: (value) {
-        setState(() {
-          _selectedGender = value;
-        });
-      },
+      decoration: _inputDecoration('Gender', Icons.wc_outlined),
+      hint: const Text('Select gender'),
+      items: _genders
+          .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+          .toList(),
+      onChanged: (value) => setState(() => _selectedGender = value),
     );
   }
 
-  // FIXED: Blood Group Dropdown with safe value handling
   Widget _buildBloodGroupDropdown() {
-    // Check if current value exists in the list
-    final bool isValidValue =
-        _selectedBloodGroup != null &&
-        _bloodGroups.contains(_selectedBloodGroup);
-
     return DropdownButtonFormField<String>(
-      value: isValidValue ? _selectedBloodGroup : null,
-      hint: const Text("Select Blood Group"),
+      value: _bloodGroups.contains(_selectedBloodGroup)
+          ? _selectedBloodGroup
+          : null,
       isExpanded: true,
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.bloodtype, color: Colors.cyan, size: 20),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.cyan, width: 2),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-      items:
-          _bloodGroups.map((bg) {
-            return DropdownMenuItem(value: bg, child: Text(bg));
-          }).toList(),
-      onChanged: (value) {
-        setState(() {
-          _selectedBloodGroup = value;
-        });
-      },
+      decoration: _inputDecoration('Blood group', Icons.bloodtype_outlined),
+      hint: const Text('Select blood group'),
+      items: _bloodGroups
+          .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+          .toList(),
+      onChanged: (value) => setState(() => _selectedBloodGroup = value),
     );
   }
 
   Widget _buildDatePickerField() {
-    return GestureDetector(
+    return TextFormField(
+      controller: _dobController,
+      readOnly: true,
       onTap: _selectDateOfBirth,
-      child: AbsorbPointer(
-        child: TextFormField(
-          controller: TextEditingController(
-            text: _dob != null ? DateFormat('dd/MM/yyyy').format(_dob!) : '',
-          ),
-          decoration: InputDecoration(
-            labelText: "Date of Birth",
-            prefixIcon: const Icon(Icons.cake, color: Colors.cyan, size: 20),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey.shade300),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.cyan, width: 2),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-          ),
+      style: const TextStyle(color: _ink, fontSize: 13),
+      decoration: _inputDecoration(
+        'Date of birth',
+        Icons.calendar_month_outlined,
+      ).copyWith(
+        suffixIcon: IconButton(
+          onPressed: _selectDateOfBirth,
+          icon: const Icon(Icons.event_outlined, color: _primary),
         ),
       ),
     );
@@ -718,45 +803,33 @@ class _StudentEditPageState extends State<StudentEditPage> {
   Widget _buildUpdateButton() {
     return SizedBox(
       width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
+      height: 54,
+      child: FilledButton.icon(
         onPressed: _isUpdating ? null : _updateStudent,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.cyan,
+        style: FilledButton.styleFrom(
+          backgroundColor: _primary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: _primary.withValues(alpha: 0.55),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(15),
           ),
+          elevation: 0,
         ),
-        child:
-            _isUpdating
-                ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-                : const Text(
-                  "Update Student",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+        icon: _isUpdating
+            ? const SizedBox(
+          width: 19,
+          height: 19,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+          ),
+        )
+            : const Icon(Icons.save_outlined),
+        label: Text(
+          _isUpdating ? 'Saving changes...' : 'Save student changes',
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
       ),
-    );
-  }
-
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
     );
   }
 }

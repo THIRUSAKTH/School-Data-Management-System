@@ -49,6 +49,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   }
 
   Future<void> _initializeData() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = '';
@@ -57,6 +58,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     await _loadStudentsAndClasses();
     await _loadAllAnalytics();
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
   }
 
@@ -64,11 +66,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     try {
       // Load students
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('students')
+          .get();
 
       _studentsList =
           studentsSnapshot.docs.map((doc) {
@@ -88,7 +90,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
         String className = student['className'].toString();
         String section = student['section'].toString();
         String fullClass =
-            section.isNotEmpty ? "$className-$section" : className;
+        section.isNotEmpty ? "$className-$section" : className;
         uniqueClasses.add(fullClass);
       }
 
@@ -97,11 +99,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
       // Load subjects
       final subjectsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('subjects')
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('subjects')
+          .get();
 
       if (subjectsSnapshot.docs.isNotEmpty) {
         _subjectsList =
@@ -120,7 +122,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       }
     } catch (e) {
       debugPrint('Error loading students/subjects: $e');
-      setState(() => _errorMessage = 'Failed to load student data: $e');
+      if (mounted) setState(() => _errorMessage = 'Failed to load student data: $e');
     }
   }
 
@@ -133,7 +135,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       ]);
     } catch (e) {
       debugPrint('Error loading analytics: $e');
-      setState(() => _errorMessage = 'Failed to load analytics: $e');
+      if (mounted) setState(() => _errorMessage = 'Failed to load analytics: $e');
     }
   }
 
@@ -167,15 +169,15 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
         // Get records subcollection
         final recordsSnapshot =
-            await dateDoc.reference.collection('records').get();
+        await dateDoc.reference.collection('records').get();
 
         for (var recordDoc in recordsSnapshot.docs) {
           final recordData = recordDoc.data();
           final status = recordData['status'] as String? ?? 'Absent';
           final className =
               recordData['className'] as String? ??
-              recordData['class'] as String? ??
-              'Unknown';
+                  recordData['class'] as String? ??
+                  'Unknown';
           final studentId = recordData['studentId'] as String? ?? '';
 
           // Daily counts
@@ -189,8 +191,6 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
           // Class-wise unique students
           if (studentId.isNotEmpty && className != 'Unknown') {
-            Set<String>? classStudents =
-                classTotalStudents.containsKey(className) ? null : null;
             classTotalStudents[className] =
                 (classTotalStudents[className] ?? 0) + 1;
           }
@@ -245,6 +245,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
         dailyLate,
       );
 
+      if (!mounted) return;
       setState(() {
         _attendanceData['dailyPresent'] = dailyPresent;
         _attendanceData['dailyAbsent'] = dailyAbsent;
@@ -259,10 +260,10 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   }
 
   Map<String, double> _calculateWeeklyTrends(
-    Map<String, int> present,
-    Map<String, int> absent,
-    Map<String, int> late,
-  ) {
+      Map<String, int> present,
+      Map<String, int> absent,
+      Map<String, int> late,
+      ) {
     Map<String, double> weeklyRates = {
       'Monday': 0.0,
       'Tuesday': 0.0,
@@ -366,10 +367,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       outstandingList.sort((a, b) => b['amount'].compareTo(a['amount']));
 
       double collectionRate =
-          totalCollected + totalPending > 0
-              ? (totalCollected / (totalCollected + totalPending)) * 100
-              : 0;
+      totalCollected + totalPending > 0
+          ? (totalCollected / (totalCollected + totalPending)) * 100
+          : 0;
 
+      if (!mounted) return;
       setState(() {
         _feeData['monthlyCollected'] = monthlyCollected;
         _feeData['monthlyPending'] = monthlyPending;
@@ -453,7 +455,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       // Sort and get top 10
       studentAverages.sort((a, b) => b['average'].compareTo(a['average']));
       List<Map<String, dynamic>> topStudents =
-          studentAverages.take(10).toList();
+      studentAverages.take(10).toList();
 
       // Calculate grade distribution
       Map<String, int> gradeDistribution = {
@@ -485,25 +487,26 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
       // Calculate class average
       double classAverage =
-          studentAverages.isNotEmpty
-              ? studentAverages
-                      .map((s) => s['average'] as double)
-                      .reduce((a, b) => a + b) /
-                  studentAverages.length
-              : 0;
+      studentAverages.isNotEmpty
+          ? studentAverages
+          .map((s) => s['average'] as double)
+          .reduce((a, b) => a + b) /
+          studentAverages.length
+          : 0;
 
       // Calculate pass rate
       int passedCount =
           studentAverages.where((s) => (s['average'] as double) >= 60).length;
       double passRate =
-          studentAverages.isNotEmpty
-              ? (passedCount / studentAverages.length) * 100
-              : 0;
+      studentAverages.isNotEmpty
+          ? (passedCount / studentAverages.length) * 100
+          : 0;
       double topScore =
-          studentAverages.isNotEmpty
-              ? studentAverages.first['average'] as double
-              : 0;
+      studentAverages.isNotEmpty
+          ? studentAverages.first['average'] as double
+          : 0;
 
+      if (!mounted) return;
       setState(() {
         _performanceData['subjectAverages'] = subjectAverages;
         _performanceData['topStudents'] = topStudents;
@@ -521,6 +524,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   }
 
   void _setDefaultPerformanceData() {
+    if (!mounted) return;
     setState(() {
       _performanceData['subjectAverages'] = {};
       _performanceData['topStudents'] = [];
@@ -541,28 +545,28 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF6F8FC),
       appBar: _buildAppBar(),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _errorMessage.isNotEmpty
-              ? _buildErrorWidget()
-              : Column(
-                children: [
-                  _buildTopSummary(),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildAttendanceTab(),
-                        _buildFeesTab(),
-                        _buildPerformanceTab(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage.isNotEmpty
+          ? _buildErrorWidget()
+          : Column(
+        children: [
+          _buildTopSummary(),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildAttendanceTab(),
+                _buildFeesTab(),
+                _buildPerformanceTab(),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -602,117 +606,319 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   }
 
   PreferredSizeWidget _buildAppBar() {
+    const navy = Color(0xFF172B4D);
+    const blue = Color(0xFF356AE6);
     return AppBar(
-      backgroundColor: Colors.blue,
-      foregroundColor: Colors.white,
-      title: const Text(
-        "Analytics Dashboard",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      bottom: TabBar(
-        controller: _tabController,
-        indicatorColor: Colors.white,
-        labelColor: Colors.white,
-        unselectedLabelColor: Colors.white70,
-        tabs: const [
-          Tab(icon: Icon(Icons.calendar_today), text: "Attendance"),
-          Tab(icon: Icon(Icons.currency_rupee), text: "Fees"),
-          Tab(icon: Icon(Icons.insights), text: "Performance"),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: Colors.white,
+      foregroundColor: navy,
+      surfaceTintColor: Colors.transparent,
+      toolbarHeight: 76,
+      titleSpacing: 20,
+      title: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF0FF),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(Icons.analytics_rounded, color: blue, size: 23),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'School Analytics',
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Insights & performance overview',
+                  style: TextStyle(
+                    color: Color(0xFF8491A5),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.download),
+          tooltip: 'Export report',
           onPressed: _exportAnalytics,
-          tooltip: "Export Report",
+          icon: const Icon(Icons.file_download_outlined, color: navy),
         ),
         IconButton(
-          icon: const Icon(Icons.refresh),
+          tooltip: 'Refresh',
           onPressed: _initializeData,
-          tooltip: "Refresh",
+          icon: const Icon(Icons.refresh_rounded, color: navy),
         ),
+        const SizedBox(width: 8),
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(58),
+        child: Container(
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: const BoxDecoration(
+            border: Border(
+              top: BorderSide(color: Color(0xFFF0F2F6)),
+              bottom: BorderSide(color: Color(0xFFE9EDF4)),
+            ),
+          ),
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: const Color(0xFFEAF0FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            labelColor: blue,
+            unselectedLabelColor: const Color(0xFF7D899B),
+            labelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+            tabs: const [
+              Tab(
+                height: 42,
+                iconMargin: EdgeInsets.only(bottom: 2),
+                icon: Icon(Icons.calendar_month_rounded, size: 17),
+                text: 'Attendance',
+              ),
+              Tab(
+                height: 42,
+                iconMargin: EdgeInsets.only(bottom: 2),
+                icon: Icon(Icons.account_balance_wallet_outlined, size: 17),
+                text: 'Fees & Finance',
+              ),
+              Tab(
+                height: 42,
+                iconMargin: EdgeInsets.only(bottom: 2),
+                icon: Icon(Icons.school_outlined, size: 17),
+                text: 'Performance',
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildTopSummary() {
-    int totalStudents = _studentsList.length;
-    double totalCollected = _feeData['totalCollected'] ?? 0;
-    int totalPresent = _sumMapValues(_attendanceData['dailyPresent'] ?? {});
-    int totalAbsent = _sumMapValues(_attendanceData['dailyAbsent'] ?? {});
-    int totalLate = _sumMapValues(_attendanceData['dailyLate'] ?? {});
-    int totalAttendanceDays = totalPresent + totalAbsent + totalLate;
-
-    double attendanceRate =
-        totalAttendanceDays > 0
-            ? ((totalPresent + (totalLate * 0.5)) / totalAttendanceDays) * 100
-            : 0;
+    final totalStudents = _studentsList.length;
+    final totalCollected = (_feeData['totalCollected'] as num?)?.toDouble() ?? 0;
+    final totalPresent = _sumMapValues(
+      Map<String, int>.from(_attendanceData['dailyPresent'] ?? {}),
+    );
+    final totalAbsent = _sumMapValues(
+      Map<String, int>.from(_attendanceData['dailyAbsent'] ?? {}),
+    );
+    final totalLate = _sumMapValues(
+      Map<String, int>.from(_attendanceData['dailyLate'] ?? {}),
+    );
+    final totalAttendanceDays = totalPresent + totalAbsent + totalLate;
+    final attendanceRate = totalAttendanceDays > 0
+        ? ((totalPresent + totalLate * 0.5) / totalAttendanceDays) * 100
+        : 0.0;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 3),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF172B4D), Color(0xFF244D86), Color(0xFF356AE6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: const Color(0xFF244D86).withValues(alpha: 0.18),
+            blurRadius: 22,
+            offset: const Offset(0, 9),
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _miniCard(
-            "Students",
-            totalStudents.toString(),
-            Icons.people,
-            Colors.blue,
-          ),
-          _miniCard(
-            "Attendance",
-            "${attendanceRate.toStringAsFixed(0)}%",
-            Icons.check_circle,
-            Colors.green,
-          ),
-          _miniCard(
-            "Revenue",
-            "₹${(totalCollected / 1000).toStringAsFixed(0)}K",
-            Icons.currency_rupee,
-            Colors.orange,
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 520;
+          final metrics = [
+            _miniCard('Total students', totalStudents.toString(),
+                Icons.groups_rounded, Colors.white),
+            _miniCard('Attendance rate', '${attendanceRate.toStringAsFixed(1)}%',
+                Icons.fact_check_rounded, Colors.white),
+            _miniCard('Fees collected',
+                '₹${NumberFormat.compact().format(totalCollected)}',
+                Icons.account_balance_wallet_rounded, Colors.white),
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'School at a glance',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'A quick snapshot of your school’s key indicators',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (compact)
+                Row(
+                  children: [
+                    for (int i = 0; i < metrics.length; i++) ...[
+                      Expanded(
+                        child: _miniCard(
+                          ['Total students', 'Attendance', 'Fees collected'][i],
+                          [
+                            totalStudents.toString(),
+                            '${attendanceRate.toStringAsFixed(1)}%',
+                            '₹${NumberFormat.compact().format(totalCollected)}',
+                          ][i],
+                          [
+                            Icons.groups_rounded,
+                            Icons.fact_check_rounded,
+                            Icons.account_balance_wallet_rounded,
+                          ][i],
+                          Colors.white,
+                          compact: true,
+                        ),
+                      ),
+                      if (i != metrics.length - 1) const SizedBox(width: 7),
+                    ],
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    for (int i = 0; i < metrics.length; i++) ...[
+                      Expanded(child: metrics[i]),
+                      if (i != metrics.length - 1)
+                        const SizedBox(width: 12),
+                    ],
+                  ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _miniCard(String title, String value, IconData icon, Color color) {
+  Widget _miniCard(
+      String title,
+      String value,
+      IconData icon,
+      Color color, {
+        bool compact = false,
+      }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.13)),
       ),
-      child: Row(
+      child: compact
+          ? Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: color,
+          Icon(icon, color: color, size: 18),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.72),
+              fontSize: 9,
+            ),
+          ),
+        ],
+      )
+          : Row(
+        children: [
+          Container(
+            width: 35,
+            height: 35,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              Text(
-                title,
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -730,11 +936,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildAttendanceSummaryCards(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildWeeklyTrendChart(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildClassWiseAttendance(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildAttendanceHeatmap(),
           ],
         ),
@@ -748,46 +954,38 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     int totalLate = _sumMapValues(_attendanceData['dailyLate'] ?? {});
     int totalDays = totalPresent + totalAbsent + totalLate;
     double attendanceRate =
-        totalDays > 0 ? (totalPresent / totalDays) * 100 : 0;
+    totalDays > 0 ? (totalPresent / totalDays) * 100 : 0;
 
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.1,
-      children: [
-        _buildSummaryCard(
-          "Attendance Rate",
-          "${attendanceRate.toStringAsFixed(1)}%",
-          Icons.trending_up,
-          Colors.green,
-          "Overall",
-        ),
-        _buildSummaryCard(
-          "Present Days",
-          totalPresent.toString(),
-          Icons.check_circle,
-          Colors.blue,
-          "Total present",
-        ),
-        _buildSummaryCard(
-          "Absent Days",
-          totalAbsent.toString(),
-          Icons.cancel,
-          Colors.red,
-          "Total absent",
-        ),
-        _buildSummaryCard(
-          "Late Arrivals",
-          totalLate.toString(),
-          Icons.access_time,
-          Colors.orange,
-          "Late students",
-        ),
-      ],
-    );
+    return _buildResponsiveGrid(columns: 2, children: [
+      _buildSummaryCard(
+        "Attendance Rate",
+        "${attendanceRate.toStringAsFixed(1)}%",
+        Icons.trending_up,
+        Colors.green,
+        "Overall",
+      ),
+      _buildSummaryCard(
+        "Present Days",
+        totalPresent.toString(),
+        Icons.check_circle,
+        Colors.blue,
+        "Total present",
+      ),
+      _buildSummaryCard(
+        "Absent Days",
+        totalAbsent.toString(),
+        Icons.cancel,
+        Colors.red,
+        "Total absent",
+      ),
+      _buildSummaryCard(
+        "Late Arrivals",
+        totalLate.toString(),
+        Icons.access_time,
+        Colors.orange,
+        "Late students",
+      ),
+    ]);
   }
 
   Widget _buildWeeklyTrendChart() {
@@ -820,11 +1018,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             BarChartRodData(
               toY: rates[i],
               color:
-                  rates[i] >= 75
-                      ? Colors.green
-                      : (rates[i] >= 50 ? Colors.orange : Colors.red),
-              width: 30,
-              borderRadius: BorderRadius.circular(4),
+              rates[i] >= 75
+                  ? Colors.green
+                  : (rates[i] >= 50 ? Colors.orange : Colors.red),
+              width: 24,
+              borderRadius: BorderRadius.circular(7),
             ),
           ],
         ),
@@ -843,7 +1041,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 200,
+            height: 175,
             child: BarChart(
               BarChartData(
                 barGroups: barGroups,
@@ -857,9 +1055,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                       interval: 25,
                       getTitlesWidget:
                           (value, meta) => Text(
-                            '${value.toInt()}%',
-                            style: const TextStyle(fontSize: 10),
-                          ),
+                        '${value.toInt()}%',
+                        style: const TextStyle(fontSize: 10),
+                      ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -887,8 +1085,17 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                     sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
-                gridData: const FlGridData(show: true),
-                borderData: FlBorderData(show: true),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: 25,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: const Color(0xFFE9EDF3),
+                    strokeWidth: 1,
+                    dashArray: [4, 4],
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
               ),
             ),
           ),
@@ -899,9 +1106,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
   Widget _buildClassWiseAttendance() {
     Map<String, double> classData =
-        _attendanceData['classWise'] != null
-            ? Map<String, double>.from(_attendanceData['classWise'])
-            : {};
+    _attendanceData['classWise'] != null
+        ? Map<String, double>.from(_attendanceData['classWise'])
+        : {};
 
     if (classData.isEmpty) {
       return Container(
@@ -934,9 +1141,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
               final entry = sortedEntries[index];
               final rate = entry.value;
               final color =
-                  rate >= 75
-                      ? Colors.green
-                      : (rate >= 50 ? Colors.orange : Colors.red);
+              rate >= 75
+                  ? Colors.green
+                  : (rate >= 50 ? Colors.orange : Colors.red);
 
               return Column(
                 children: [
@@ -956,11 +1163,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                         child: Column(
                           children: [
                             LinearProgressIndicator(
-                              value: rate / 100,
+                              value: (rate / 100).clamp(0.0, 1.0).toDouble(),
                               backgroundColor: Colors.grey.shade200,
                               valueColor: AlwaysStoppedAnimation<Color>(color),
                               minHeight: 8,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(7),
                             ),
                           ],
                         ),
@@ -1036,7 +1243,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
               return Container(
                 decoration: BoxDecoration(
                   color:
-                      presentCount != null ? getColor() : Colors.grey.shade200,
+                  presentCount != null ? getColor() : Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 alignment: Alignment.center,
@@ -1044,9 +1251,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   '$day',
                   style: TextStyle(
                     color:
-                        presentCount != null
-                            ? Colors.white
-                            : Colors.grey.shade600,
+                    presentCount != null
+                        ? Colors.white
+                        : Colors.grey.shade600,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1070,9 +1277,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildFeeSummaryCards(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildClassWiseCollection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildOutstandingFees(),
           ],
         ),
@@ -1085,48 +1292,40 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     double pending = _feeData['totalPending'] ?? 0;
     double rate = _feeData['collectionRate'] ?? 0;
     double perStudentAvg =
-        _studentsList.isNotEmpty
-            ? (collected + pending) / _studentsList.length
-            : 0;
+    _studentsList.isNotEmpty
+        ? (collected + pending) / _studentsList.length
+        : 0;
 
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.1,
-      children: [
-        _buildSummaryCard(
-          "Total Collected",
-          "₹${(collected / 1000).toStringAsFixed(0)}K",
-          Icons.account_balance_wallet,
-          Colors.green,
-          "Overall",
-        ),
-        _buildSummaryCard(
-          "Pending Amount",
-          "₹${(pending / 1000).toStringAsFixed(0)}K",
-          Icons.pending_actions,
-          Colors.orange,
-          "Due",
-        ),
-        _buildSummaryCard(
-          "Collection Rate",
-          "${rate.toStringAsFixed(1)}%",
-          Icons.trending_up,
-          Colors.blue,
-          "Success rate",
-        ),
-        _buildSummaryCard(
-          "Avg per Student",
-          "₹${perStudentAvg.toStringAsFixed(0)}",
-          Icons.people,
-          Colors.purple,
-          "Per student",
-        ),
-      ],
-    );
+    return _buildResponsiveGrid(columns: 2, children: [
+      _buildSummaryCard(
+        "Total Collected",
+        "₹${(collected / 1000).toStringAsFixed(0)}K",
+        Icons.account_balance_wallet,
+        Colors.green,
+        "Overall",
+      ),
+      _buildSummaryCard(
+        "Pending Amount",
+        "₹${(pending / 1000).toStringAsFixed(0)}K",
+        Icons.pending_actions,
+        Colors.orange,
+        "Due",
+      ),
+      _buildSummaryCard(
+        "Collection Rate",
+        "${rate.toStringAsFixed(1)}%",
+        Icons.trending_up,
+        Colors.blue,
+        "Success rate",
+      ),
+      _buildSummaryCard(
+        "Avg per Student",
+        "₹${perStudentAvg.toStringAsFixed(0)}",
+        Icons.people,
+        Colors.purple,
+        "Per student",
+      ),
+    ]);
   }
 
   Widget _buildClassWiseCollection() {
@@ -1161,7 +1360,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                 leading: CircleAvatar(
                   backgroundColor: Colors.blue.shade50,
                   child: Text(
-                    entry.key.substring(0, 1),
+                    entry.key.isNotEmpty ? entry.key.substring(0, 1).toUpperCase() : '?',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -1274,11 +1473,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildPerformanceSummary(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildSubjectWisePerformance(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildTopPerformers(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             _buildGradeDistribution(),
           ],
         ),
@@ -1291,37 +1490,29 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     double topScore = _performanceData['topScore'] ?? 0;
     double passRate = _performanceData['passRate'] ?? 0;
 
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.1,
-      children: [
-        _buildSummaryCard(
-          "Class Average",
-          "${classAverage.toStringAsFixed(1)}%",
-          Icons.show_chart,
-          Colors.blue,
-          "Overall",
-        ),
-        _buildSummaryCard(
-          "Top Score",
-          "${topScore.toStringAsFixed(1)}%",
-          Icons.emoji_events,
-          Colors.orange,
-          "Highest",
-        ),
-        _buildSummaryCard(
-          "Pass Rate",
-          "${passRate.toStringAsFixed(1)}%",
-          Icons.check_circle,
-          Colors.green,
-          "Students passed",
-        ),
-      ],
-    );
+    return _buildResponsiveGrid(columns: 3, children: [
+      _buildSummaryCard(
+        "Class Average",
+        "${classAverage.toStringAsFixed(1)}%",
+        Icons.show_chart,
+        Colors.blue,
+        "Overall",
+      ),
+      _buildSummaryCard(
+        "Top Score",
+        "${topScore.toStringAsFixed(1)}%",
+        Icons.emoji_events,
+        Colors.orange,
+        "Highest",
+      ),
+      _buildSummaryCard(
+        "Pass Rate",
+        "${passRate.toStringAsFixed(1)}%",
+        Icons.check_circle,
+        Colors.green,
+        "Students passed",
+      ),
+    ]);
   }
 
   Widget _buildSubjectWisePerformance() {
@@ -1339,7 +1530,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     }
 
     List<MapEntry<String, double>> sortedSubjects =
-        subjectAverages.entries.toList();
+    subjectAverages.entries.toList();
     sortedSubjects.sort((a, b) => b.value.compareTo(a.value));
 
     return Container(
@@ -1362,9 +1553,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
               final entry = sortedSubjects[index];
               final rate = entry.value;
               final color =
-                  rate >= 75
-                      ? Colors.green
-                      : (rate >= 60 ? Colors.orange : Colors.red);
+              rate >= 75
+                  ? Colors.green
+                  : (rate >= 60 ? Colors.orange : Colors.red);
 
               return Column(
                 children: [
@@ -1382,11 +1573,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                       ),
                       Expanded(
                         child: LinearProgressIndicator(
-                          value: rate / 100,
+                          value: (rate / 100).clamp(0.0, 1.0).toDouble(),
                           backgroundColor: Colors.grey.shade200,
                           valueColor: AlwaysStoppedAnimation<Color>(color),
                           minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(7),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1444,7 +1635,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             itemBuilder: (context, index) {
               final student = topStudents[index];
               final studentInfo = _studentsList.firstWhere(
-                (s) => s['id'] == student['studentId'],
+                    (s) => s['id'] == student['studentId'],
                 orElse: () => {'name': 'Unknown', 'className': 'Unknown'},
               );
               return ListTile(
@@ -1470,7 +1661,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    "${(student['average'] as double).toStringAsFixed(1)}%",
+                    "${((student['average'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}%",
                     style: TextStyle(
                       color: Colors.green.shade700,
                       fontWeight: FontWeight.bold,
@@ -1522,9 +1713,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
               final entry = sortedGrades[index];
               double percentage = total > 0 ? (entry.value / total) * 100 : 0;
               Color color =
-                  entry.key.contains('A')
-                      ? Colors.green
-                      : (entry.key.contains('B') ? Colors.orange : Colors.red);
+              entry.key.contains('A')
+                  ? Colors.green
+                  : (entry.key.contains('B') ? Colors.orange : Colors.red);
 
               return Column(
                 children: [
@@ -1540,11 +1731,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   ),
                   const SizedBox(height: 4),
                   LinearProgressIndicator(
-                    value: percentage / 100,
+                    value: (percentage / 100).clamp(0.0, 1.0).toDouble(),
                     backgroundColor: Colors.grey.shade200,
                     valueColor: AlwaysStoppedAnimation<Color>(color),
                     minHeight: 8,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(7),
                   ),
                 ],
               );
@@ -1556,42 +1747,93 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   }
 
   // ================= HELPER WIDGETS =================
+
+  Widget _buildResponsiveGrid({
+    required int columns,
+    required List<Widget> children,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final count = columns == 3
+            ? (width < 420 ? 1 : width < 720 ? 2 : 3)
+            : (width < 340 ? 1 : 2);
+        return GridView.count(
+          crossAxisCount: count,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: count == 1 ? 3.0 : (count == 2 ? 1.85 : 1.55),
+          children: children,
+        );
+      },
+    );
+  }
+
   Widget _buildSummaryCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-    String subtitle,
-  ) {
+      String title,
+      String value,
+      IconData icon,
+      Color color,
+      String subtitle,
+      ) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(15),
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF77849A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              Icon(icon, color: color, size: 18),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            maxLines: 1,
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Color(0xFF172B4D),
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 9, color: Colors.grey),
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Color(0xFF9AA5B5),
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -1619,29 +1861,29 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
         pageFormat: PdfPageFormat.a4,
         build:
             (context) => pw.Center(
-              child: pw.Column(
-                mainAxisAlignment: pw.MainAxisAlignment.center,
-                children: [
-                  pw.Text(
-                    'School Analytics Report',
-                    style: pw.TextStyle(
-                      fontSize: 32,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 20),
-                  pw.Text(
-                    DateFormat('dd MMMM yyyy').format(DateTime.now()),
-                    style: pw.TextStyle(fontSize: 16, color: PdfColors.grey),
-                  ),
-                  pw.SizedBox(height: 40),
-                  pw.Text(
-                    'Generated by School ERP System',
-                    style: pw.TextStyle(fontSize: 12, color: PdfColors.grey),
-                  ),
-                ],
+          child: pw.Column(
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                'School Analytics Report',
+                style: pw.TextStyle(
+                  fontSize: 32,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
-            ),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                DateFormat('dd MMMM yyyy').format(DateTime.now()),
+                style: pw.TextStyle(fontSize: 16, color: PdfColors.grey),
+              ),
+              pw.SizedBox(height: 40),
+              pw.Text(
+                'Generated by School ERP System',
+                style: pw.TextStyle(fontSize: 12, color: PdfColors.grey),
+              ),
+            ],
+          ),
+        ),
       ),
     );
 
@@ -1660,12 +1902,13 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFE9EDF3)),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+          color: const Color(0xFF172B4D).withValues(alpha: 0.035),
+          blurRadius: 18,
+          offset: const Offset(0, 5),
         ),
       ],
     );

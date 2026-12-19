@@ -65,29 +65,29 @@ class _AdminMonthlyAttendancePageState
 
       // Get all students in the class
       QuerySnapshot studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(widget.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: widget.className)
-              .where('section', isEqualTo: widget.section)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(widget.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: widget.className)
+          .where('section', isEqualTo: widget.section)
+          .get();
 
       if (studentsSnapshot.docs.isEmpty) {
         studentsSnapshot =
-            await FirebaseFirestore.instance
-                .collection('schools')
-                .doc(widget.schoolId)
-                .collection('students')
-                .where('className', isEqualTo: widget.className)
-                .where('section', isEqualTo: widget.section)
-                .get();
+        await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(widget.schoolId)
+            .collection('students')
+            .where('className', isEqualTo: widget.className)
+            .where('section', isEqualTo: widget.section)
+            .get();
       }
 
       if (studentsSnapshot.docs.isEmpty) {
         setState(() {
           _errorMessage =
-              'No students found in class ${widget.className}-${widget.section}';
+          'No students found in class ${widget.className}-${widget.section}';
           _isLoading = false;
         });
         return;
@@ -100,7 +100,7 @@ class _AdminMonthlyAttendancePageState
         studentData[doc.id] = {
           'name': data['name'] ?? data['studentName'] ?? 'Unknown',
           'rollNo':
-              data['rollNo']?.toString() ??
+          data['rollNo']?.toString() ??
               data['rollNumber']?.toString() ??
               '',
           'present': 0,
@@ -113,7 +113,7 @@ class _AdminMonthlyAttendancePageState
 
       // Use Collection Group query
       final recordsSnapshot =
-          await FirebaseFirestore.instance.collectionGroup('records').get();
+      await FirebaseFirestore.instance.collectionGroup('records').get();
 
       debugPrint(
         '📊 Collection group total records: ${recordsSnapshot.docs.length}',
@@ -122,7 +122,7 @@ class _AdminMonthlyAttendancePageState
       if (recordsSnapshot.docs.isEmpty) {
         setState(() {
           _errorMessage =
-              'No attendance records found. Please mark attendance first.';
+          'No attendance records found. Please mark attendance first.';
           _isLoading = false;
         });
         return;
@@ -166,7 +166,7 @@ class _AdminMonthlyAttendancePageState
       if (_totalDays == 0) {
         setState(() {
           _errorMessage =
-              'No attendance records for ${DateFormat('MMMM yyyy').format(DateTime(widget.year, widget.month))}';
+          'No attendance records for ${DateFormat('MMMM yyyy').format(DateTime(widget.year, widget.month))}';
           _isLoading = false;
         });
         return;
@@ -226,7 +226,7 @@ class _AdminMonthlyAttendancePageState
       }
 
       result.sort(
-        (a, b) =>
+            (a, b) =>
             (b['percentage'] as double).compareTo(a['percentage'] as double),
       );
       _classAverage = _totalStudents > 0 ? totalPercentage / _totalStudents : 0;
@@ -263,112 +263,112 @@ class _AdminMonthlyAttendancePageState
         pageFormat: PdfPageFormat.a4,
         build:
             (context) => pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Monthly Attendance Report',
+              style: pw.TextStyle(
+                fontSize: 24,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Text(
+              '${widget.className} - ${widget.section}',
+              style: pw.TextStyle(fontSize: 16),
+            ),
+            pw.Text(
+              DateFormat(
+                'MMMM yyyy',
+              ).format(DateTime(widget.year, widget.month)),
+              style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
+            ),
+            pw.Divider(),
+            pw.SizedBox(height: 20),
+            pw.Text(
+              'Summary',
+              style: pw.TextStyle(
+                fontSize: 18,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text(
-                  'Monthly Attendance Report',
-                  style: pw.TextStyle(
-                    fontSize: 24,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Text(
-                  '${widget.className} - ${widget.section}',
-                  style: pw.TextStyle(fontSize: 16),
-                ),
-                pw.Text(
-                  DateFormat(
-                    'MMMM yyyy',
-                  ).format(DateTime(widget.year, widget.month)),
-                  style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
-                ),
-                pw.Divider(),
-                pw.SizedBox(height: 20),
-                pw.Text(
-                  'Summary',
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                pw.Column(
                   children: [
-                    pw.Column(
-                      children: [
-                        pw.Text('Total Students'),
-                        pw.Text(
-                          '${_attendanceData.length}',
-                          style: pw.TextStyle(
-                            fontSize: 20,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    pw.Column(
-                      children: [
-                        pw.Text('Working Days'),
-                        pw.Text(
-                          '$_totalDays',
-                          style: pw.TextStyle(
-                            fontSize: 20,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    pw.Column(
-                      children: [
-                        pw.Text('Class Average'),
-                        pw.Text(
-                          '${_classAverage.toStringAsFixed(1)}%',
-                          style: pw.TextStyle(
-                            fontSize: 20,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    pw.Text('Total Students'),
+                    pw.Text(
+                      '${_attendanceData.length}',
+                      style: pw.TextStyle(
+                        fontSize: 20,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
-                pw.SizedBox(height: 20),
-                pw.Text(
-                  'Student-wise Attendance',
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Table(
-                  border: pw.TableBorder.all(),
+                pw.Column(
                   children: [
-                    pw.TableRow(
-                      children: [
-                        _pdfHeaderCell('Roll No'),
-                        _pdfHeaderCell('Student Name'),
-                        _pdfHeaderCell('Present'),
-                        _pdfHeaderCell('Percentage'),
-                      ],
+                    pw.Text('Working Days'),
+                    pw.Text(
+                      '$_totalDays',
+                      style: pw.TextStyle(
+                        fontSize: 20,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                    ..._attendanceData.map((student) {
-                      final double percentage = student['percentage'];
-                      return pw.TableRow(
-                        children: [
-                          _pdfCell(student['rollNo']?.toString() ?? ''),
-                          _pdfCell(student['name']?.toString() ?? 'Unknown'),
-                          _pdfCell('${student['present']}/$_totalDays'),
-                          _pdfCell('${percentage.toStringAsFixed(1)}%'),
-                        ],
-                      );
-                    }).toList(),
+                  ],
+                ),
+                pw.Column(
+                  children: [
+                    pw.Text('Class Average'),
+                    pw.Text(
+                      '${_classAverage.toStringAsFixed(1)}%',
+                      style: pw.TextStyle(
+                        fontSize: 20,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
+            pw.SizedBox(height: 20),
+            pw.Text(
+              'Student-wise Attendance',
+              style: pw.TextStyle(
+                fontSize: 18,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Table(
+              border: pw.TableBorder.all(),
+              children: [
+                pw.TableRow(
+                  children: [
+                    _pdfHeaderCell('Roll No'),
+                    _pdfHeaderCell('Student Name'),
+                    _pdfHeaderCell('Present'),
+                    _pdfHeaderCell('Percentage'),
+                  ],
+                ),
+                ..._attendanceData.map((student) {
+                  final double percentage = student['percentage'];
+                  return pw.TableRow(
+                    children: [
+                      _pdfCell(student['rollNo']?.toString() ?? ''),
+                      _pdfCell(student['name']?.toString() ?? 'Unknown'),
+                      _pdfCell('${student['present']}/$_totalDays'),
+                      _pdfCell('${percentage.toStringAsFixed(1)}%'),
+                    ],
+                  );
+                }).toList(),
+              ],
+            ),
+          ],
+        ),
       ),
     );
 
@@ -392,22 +392,27 @@ class _AdminMonthlyAttendancePageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: Text(
-          "Monthly Attendance - ${widget.className} ${widget.section}",
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          "Attendance Report",
+          style: const TextStyle(
+            color: Color(0xFF172554),
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
         ),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF5F7FB),
+        foregroundColor: const Color(0xFF172554),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             onPressed:
-                _attendanceData.isNotEmpty && _totalDays > 0
-                    ? _exportPDF
-                    : null,
+            _attendanceData.isNotEmpty && _totalDays > 0
+                ? _exportPDF
+                : null,
             tooltip: "Export PDF",
           ),
           IconButton(
@@ -498,11 +503,12 @@ class _AdminMonthlyAttendancePageState
             const SizedBox(height: 20),
             _buildChart(),
             const SizedBox(height: 20),
-            const Text(
-              "Student-wise Attendance",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            const _SectionHeading(
+              title: 'Student attendance',
+              subtitle: 'Select a student to view their monthly summary',
+              icon: Icons.groups_rounded,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _buildStudentList(),
             const SizedBox(height: 20),
           ],
@@ -512,70 +518,95 @@ class _AdminMonthlyAttendancePageState
   }
 
   Widget _buildHeader() {
+    final monthLabel =
+    DateFormat('MMMM yyyy').format(DateTime(widget.year, widget.month));
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.indigo, Colors.indigoAccent],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF172554), Color(0xFF1D4ED8), Color(0xFF3B82F6)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.indigo.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF1D4ED8).withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Text(
-                "Report Period",
-                style: TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-              SizedBox(height: 4),
-              Text(
-                "Monthly Attendance",
-                style: TextStyle(
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.fact_check_rounded,
                   color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  size: 24,
                 ),
               ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ATTENDANCE ANALYTICS',
+                      style: TextStyle(
+                        color: Color(0xFFBFDBFE),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Monthly report',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.insights_rounded, color: Colors.white70, size: 26),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: 24),
+          Text(
+            '${widget.className}  •  Section ${widget.section}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Text(
-                DateFormat(
-                  'MMMM yyyy',
-                ).format(DateTime(widget.year, widget.month)),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  "$_totalDays Days",
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
+              _HeaderPill(icon: Icons.calendar_month_rounded, label: monthLabel),
+              _HeaderPill(
+                icon: Icons.event_available_rounded,
+                label: '$_totalDays attendance days',
               ),
             ],
           ),
@@ -585,53 +616,67 @@ class _AdminMonthlyAttendancePageState
   }
 
   Widget _buildStats() {
-    int totalPresent = _attendanceData.fold(
+    final totalPresent = _attendanceData.fold<int>(
       0,
-      (sum, student) => sum + (student['present'] as int),
+          (sum, student) => sum + (student['present'] as int),
     );
-    int totalAbsent = _attendanceData.fold(
+    final totalAbsent = _attendanceData.fold<int>(
       0,
-      (sum, student) => sum + (student['absent'] as int),
+          (sum, student) => sum + (student['absent'] as int),
     );
-    int totalLate = _attendanceData.fold(
+    final totalLate = _attendanceData.fold<int>(
       0,
-      (sum, student) => sum + (student['late'] as int),
+          (sum, student) => sum + (student['late'] as int),
     );
 
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(
-            title: "Class Average",
-            value: "${_classAverage.toStringAsFixed(1)}%",
-            color: Colors.indigo,
+    final metrics = [
+      _MetricData(
+        title: 'Class average',
+        value: '${_classAverage.toStringAsFixed(1)}%',
+        icon: Icons.analytics_rounded,
+        color: const Color(0xFF3157C8),
+        caption: 'Overall attendance',
+      ),
+      _MetricData(
+        title: 'Total present',
+        value: totalPresent.toString(),
+        icon: Icons.check_circle_rounded,
+        color: const Color(0xFF15966A),
+        caption: 'Student attendances',
+      ),
+      _MetricData(
+        title: 'Total absent',
+        value: totalAbsent.toString(),
+        icon: Icons.cancel_rounded,
+        color: const Color(0xFFDC5252),
+        caption: 'Student absences',
+      ),
+      _MetricData(
+        title: 'Total late',
+        value: totalLate.toString(),
+        icon: Icons.schedule_rounded,
+        color: const Color(0xFFD58A24),
+        caption: 'Late arrivals',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth < 520 ? 2 : 4;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: metrics.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 132,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _StatCard(
-            title: "Total Present",
-            value: totalPresent.toString(),
-            color: Colors.green,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _StatCard(
-            title: "Total Absent",
-            value: totalAbsent.toString(),
-            color: Colors.red,
-          ),
-        ),
-        if (totalLate > 0)
-          Expanded(
-            child: _StatCard(
-              title: "Total Late",
-              value: totalLate.toString(),
-              color: Colors.orange,
-            ),
-          ),
-      ],
+          itemBuilder: (context, index) =>
+              _AttendanceMetricCard(data: metrics[index]),
+        );
+      },
     );
   }
 
@@ -640,19 +685,29 @@ class _AdminMonthlyAttendancePageState
     final barGroups = <BarChartGroupData>[];
 
     for (int i = 0; i < topStudents.length; i++) {
-      final percentage = topStudents[i]['percentage'];
+      final percentage = (topStudents[i]['percentage'] as num).toDouble();
+      final color = percentage >= 75
+          ? const Color(0xFF15966A)
+          : percentage >= 50
+          ? const Color(0xFFD58A24)
+          : const Color(0xFFDC5252);
+
       barGroups.add(
         BarChartGroupData(
           x: i,
           barRods: [
             BarChartRodData(
               toY: percentage,
-              color:
-                  percentage >= 75
-                      ? Colors.green
-                      : (percentage >= 50 ? Colors.orange : Colors.red),
-              width: 25,
-              borderRadius: BorderRadius.circular(4),
+              color: color,
+              width: 22,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(7),
+              ),
+              backDrawRodData: BackgroundBarChartRodData(
+                show: true,
+                toY: 100,
+                color: const Color(0xFFF0F3F8),
+              ),
             ),
           ],
         ),
@@ -660,21 +715,17 @@ class _AdminMonthlyAttendancePageState
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Top 10 Students Performance",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          const _SectionHeading(
+            title: 'Attendance performance',
+            subtitle: 'Top 10 students ranked by attendance percentage',
+            icon: Icons.bar_chart_rounded,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Attendance percentage by roll number',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 22),
           SizedBox(
             height: 250,
             child: BarChart(
@@ -683,33 +734,52 @@ class _AdminMonthlyAttendancePageState
                 alignment: BarChartAlignment.spaceAround,
                 maxY: 100,
                 minY: 0,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: 25,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: const Color(0xFFE9EDF4),
+                    strokeWidth: 1,
+                    dashArray: [4, 4],
+                  ),
+                ),
                 titlesData: FlTitlesData(
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      reservedSize: 38,
                       interval: 25,
-                      getTitlesWidget:
-                          (value, meta) => Text(
-                            '${value.toInt()}%',
-                            style: const TextStyle(fontSize: 10),
-                          ),
+                      getTitlesWidget: (value, meta) => Text(
+                        '${value.toInt()}%',
+                        style: const TextStyle(
+                          color: Color(0xFF8993A5),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      reservedSize: 30,
                       getTitlesWidget: (value, meta) {
                         final index = value.toInt();
                         if (index >= 0 && index < topStudents.length) {
                           return Padding(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: 9),
                             child: Text(
                               topStudents[index]['rollNo']?.toString() ?? '',
-                              style: const TextStyle(fontSize: 10),
+                              style: const TextStyle(
+                                color: Color(0xFF687386),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           );
                         }
-                        return const Text('');
+                        return const SizedBox.shrink();
                       },
                     ),
                   ),
@@ -720,19 +790,22 @@ class _AdminMonthlyAttendancePageState
                     sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
-                gridData: const FlGridData(show: true),
-                borderData: FlBorderData(show: true),
+                borderData: FlBorderData(show: false),
                 barTouchData: BarTouchData(
                   enabled: true,
                   touchTooltipData: BarTouchTooltipData(
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       final studentName =
-                          topStudents[groupIndex]['name']?.toString() ??
-                          'Unknown';
-                      final double perc = topStudents[groupIndex]['percentage'];
+                          topStudents[groupIndex]['name']?.toString() ?? 'Unknown';
+                      final percentage =
+                      (topStudents[groupIndex]['percentage'] as num).toDouble();
                       return BarTooltipItem(
-                        '$studentName\n${perc.toStringAsFixed(1)}%',
-                        const TextStyle(color: Colors.white, fontSize: 11),
+                        '$studentName\n${percentage.toStringAsFixed(1)}%',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       );
                     },
                   ),
@@ -740,51 +813,67 @@ class _AdminMonthlyAttendancePageState
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          const Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _ChartLegend(color: Color(0xFF15966A), label: '75% and above'),
+              _ChartLegend(color: Color(0xFFD58A24), label: '50%–74%'),
+              _ChartLegend(color: Color(0xFFDC5252), label: 'Below 50%'),
+            ],
+          ),
         ],
       ),
     );
   }
 
   Widget _buildStudentList() {
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _attendanceData.length,
-      itemBuilder: (context, index) {
-        final student = _attendanceData[index];
-        final double percentage = student['percentage'];
-        final present = student['present'] as int;
-        final color =
-            percentage >= 75
-                ? Colors.green
-                : (percentage >= 50 ? Colors.orange : Colors.red);
+    return Container(
+      decoration: _cardDecoration(),
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        itemCount: _attendanceData.length,
+        separatorBuilder: (_, __) => const Divider(
+          height: 1,
+          indent: 54,
+          color: Color(0xFFEEF1F5),
+        ),
+        itemBuilder: (context, index) {
+          final student = _attendanceData[index];
+          final percentage = (student['percentage'] as num).toDouble();
+          final present = student['present'] as int;
+          final color = percentage >= 75
+              ? const Color(0xFF15966A)
+              : percentage >= 50
+              ? const Color(0xFFD58A24)
+              : const Color(0xFFDC5252);
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: InkWell(
+          return InkWell(
             onTap: () => _showStudentDetails(student),
             borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               child: Row(
                 children: [
                   Container(
                     width: 40,
                     height: 40,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      color: const Color(0xFFF0F3F8),
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Center(
-                      child: Text(
-                        student['rollNo']?.toString() ?? '?',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: color,
-                        ),
+                    child: Text(
+                      (student['rollNo']?.toString().isNotEmpty ?? false)
+                          ? student['rollNo'].toString()
+                          : '${index + 1}',
+                      style: const TextStyle(
+                        color: Color(0xFF344054),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -795,42 +884,64 @@ class _AdminMonthlyAttendancePageState
                       children: [
                         Text(
                           student['name']?.toString() ?? 'Unknown',
-                          style: const TextStyle(fontWeight: FontWeight.w500),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF202B3C),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
+                        const SizedBox(height: 4),
                         Text(
-                          "$present / $_totalDays days present",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
+                          '$present of $_totalDays days present',
+                          style: const TextStyle(
+                            color: Color(0xFF8993A5),
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 78,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${percentage.toStringAsFixed(1)}%',
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: LinearProgressIndicator(
+                            value: (percentage / 100).clamp(0.0, 1.0),
+                            minHeight: 5,
+                            backgroundColor: const Color(0xFFEEF1F5),
+                            valueColor: AlwaysStoppedAnimation<Color>(color),
+                          ),
+                        ),
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${percentage.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Color(0xFFB0B8C5),
+                    size: 20,
                   ),
                 ],
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -848,178 +959,402 @@ class _AdminMonthlyAttendancePageState
       ),
       builder:
           (context) => DraggableScrollableSheet(
-            initialChildSize: 0.5,
-            minChildSize: 0.3,
-            maxChildSize: 0.8,
-            expand: false,
-            builder: (context, scrollController) {
-              return Container(
-                padding: const EdgeInsets.all(20),
-                child: SingleChildScrollView(
-                  controller: scrollController,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        initialChildSize: 0.5,
+        minChildSize: 0.3,
+        maxChildSize: 0.8,
+        expand: false,
+        builder: (context, scrollController) {
+          return Container(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              controller: scrollController,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
                     children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: Colors.indigo.shade100,
+                        child: Text(
+                          student['rollNo']?.toString() ?? '?',
+                          style: TextStyle(
+                            color: Colors.indigo.shade700,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor: Colors.indigo.shade100,
-                            child: Text(
-                              student['rollNo']?.toString() ?? '?',
-                              style: TextStyle(
-                                color: Colors.indigo.shade700,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              student['name']?.toString() ?? 'Unknown',
+                              style: const TextStyle(
+                                fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 18,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  student['name']?.toString() ?? 'Unknown',
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  "${widget.className} - ${widget.section}",
-                                  style: TextStyle(color: Colors.grey.shade600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _DetailCard(
-                              label: 'Present',
-                              value: present.toString(),
-                              color: Colors.green,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _DetailCard(
-                              label: 'Absent',
-                              value: absent.toString(),
-                              color: Colors.red,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _DetailCard(
-                              label: 'Rate',
-                              value: '${percentage.toStringAsFixed(1)}%',
-                              color: Colors.indigo,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (late > 0) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _DetailCard(
-                                label: 'Late',
-                                value: late.toString(),
-                                color: Colors.orange,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: Colors.blue.shade700,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Attendance Summary',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Out of $_totalDays working days',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.blue.shade700,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            Text(
+                              "${widget.className} - ${widget.section}",
+                              style: TextStyle(color: Colors.grey.shade600),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.indigo,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text("Close"),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                     ],
                   ),
-                ),
-              );
-            },
-          ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DetailCard(
+                          label: 'Present',
+                          value: present.toString(),
+                          color: Colors.green,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _DetailCard(
+                          label: 'Absent',
+                          value: absent.toString(),
+                          color: Colors.red,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _DetailCard(
+                          label: 'Rate',
+                          value: '${percentage.toStringAsFixed(1)}%',
+                          color: Colors.indigo,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (late > 0) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DetailCard(
+                            label: 'Late',
+                            value: late.toString(),
+                            color: Colors.orange,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: Colors.blue.shade700,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Attendance Summary',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                'Out of $_totalDays working days',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.blue.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.indigo,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text("Close"),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFE9EDF4)),
       boxShadow: [
         BoxShadow(
-          color: Colors.black12,
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+          color: const Color(0xFF172554).withValues(alpha: 0.035),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    );
+  }
+}
+
+
+class _MetricData {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final String caption;
+
+  const _MetricData({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.caption,
+  });
+}
+
+class _AttendanceMetricCard extends StatelessWidget {
+  final _MetricData data;
+
+  const _AttendanceMetricCard({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE9EDF4)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF172554).withValues(alpha: 0.035),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: data.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(data.icon, color: data.color, size: 18),
+              ),
+              const Spacer(),
+              Icon(
+                Icons.trending_up_rounded,
+                size: 17,
+                color: data.color.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  data.value,
+                  style: TextStyle(
+                    color: data.color,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                data.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF344054),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                data.caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF98A2B3),
+                  fontSize: 9,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _HeaderPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 14),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  const _SectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF0FF),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: const Color(0xFF3157C8), size: 20),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFF202B3C),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Color(0xFF8993A5),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChartLegend extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _ChartLegend({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF7B8494),
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

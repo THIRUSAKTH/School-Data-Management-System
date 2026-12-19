@@ -1,4 +1,4 @@
-// lib/screens/role_router/demo_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:schoolprojectjan/screens/get_started.dart';
@@ -25,9 +25,15 @@ class _DemoScreenState extends State<DemoScreen> {
   bool _isSubmitting = false;
   bool _hasSubmitted = false;
 
-  // YOUR TELEGRAM CREDENTIALS (Updated)
-  static const String _botToken = '8586271534:AAEj5Ge0S1VEeq-uKOJx-5_MtyzTznfucUs';
-  static const String _chatId = '5230749142';  // Your Chat ID
+  // IMPORTANT: Use a newly generated Telegram bot token.
+  // The previously supplied token was exposed in the shared code.
+  static const String _botToken = 'YOUR_NEW_BOT_TOKEN';
+  static const String _chatId = '5230749142';
+
+  static const Color primary = Color(0xFF0F9B8E);
+  static const Color secondary = Color(0xFF1EC8D9);
+  static const Color dark = Color(0xFF243B43);
+  static const Color background = Color(0xFFF5F8FA);
 
   @override
   void initState() {
@@ -37,6 +43,8 @@ class _DemoScreenState extends State<DemoScreen> {
 
   Future<void> _checkSubmissionStatus() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+
     setState(() {
       _hasSubmitted = prefs.getBool('hasSubmittedLead') ?? false;
     });
@@ -73,9 +81,10 @@ class _DemoScreenState extends State<DemoScreen> {
 *Action Required:* Contact this school immediately!
 
 #Lead #DemoRequest #SchoolManagement
-      """;
+""";
 
       final url = "https://api.telegram.org/bot$_botToken/sendMessage";
+
       final response = await http.post(
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
@@ -87,12 +96,12 @@ class _DemoScreenState extends State<DemoScreen> {
       );
 
       if (response.statusCode == 200) {
-        print("✅ Telegram notification sent successfully!");
+        debugPrint("Telegram notification sent successfully!");
       } else {
-        print("❌ Telegram error: ${response.body}");
+        debugPrint("Telegram error: ${response.body}");
       }
     } catch (e) {
-      print("❌ Telegram error: $e");
+      debugPrint("Telegram error: $e");
     }
   }
 
@@ -108,7 +117,6 @@ class _DemoScreenState extends State<DemoScreen> {
       final String phone = _phoneController.text.trim();
       final String message = _messageController.text.trim();
 
-      // 1. Save to Firestore
       await FirebaseFirestore.instance.collection('leads').add({
         'name': name,
         'schoolName': schoolName,
@@ -121,9 +129,8 @@ class _DemoScreenState extends State<DemoScreen> {
         'isContacted': false,
       });
 
-      print("✅ Lead saved to Firestore");
+      debugPrint("Lead saved to Firestore");
 
-      // 2. Send Telegram Notification
       await _sendTelegramNotification(
         name: name,
         schoolName: schoolName,
@@ -132,7 +139,6 @@ class _DemoScreenState extends State<DemoScreen> {
         message: message,
       );
 
-      // 3. Save to SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('hasSubmittedLead', true);
       await prefs.setBool('skipDemo', true);
@@ -141,17 +147,21 @@ class _DemoScreenState extends State<DemoScreen> {
         _showSuccessDialog();
       }
     } catch (e) {
-      print("❌ Error: $e");
+      debugPrint("Error: $e");
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Error: ${e.toString()}"),
             backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
     } finally {
-      setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -159,9 +169,10 @@ class _DemoScreenState extends State<DemoScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
         ),
         title: const Row(
           children: [
@@ -211,10 +222,12 @@ class _DemoScreenState extends State<DemoScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (_) => const RoleSelectScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const RoleSelectScreen(),
+                ),
               );
             },
             child: const Text("Continue to Demo"),
@@ -228,222 +241,403 @@ class _DemoScreenState extends State<DemoScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('skipDemo', true);
 
+    if (!mounted) return;
+
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const RoleSelectScreen()),
+      MaterialPageRoute(
+        builder: (_) => const RoleSelectScreen(),
+      ),
     );
   }
+
+  // --------------------------------------------------
+  // MAIN UI DESIGN
+  // --------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: background,
+
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
         elevation: 0,
+        surfaceTintColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F9B8E)),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: primary,
+            size: 20,
+          ),
           onPressed: () {
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (_) => const GetStarted()),
+              MaterialPageRoute(
+                builder: (_) => const GetStarted(),
+              ),
             );
           },
         ),
         title: const Text(
           "Get Your School App",
           style: TextStyle(
-            color: Color(0xFF0F9B8E),
-            fontWeight: FontWeight.bold,
+            color: dark,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
           ),
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            if (_hasSubmitted)
-              Container(
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.green.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle, color: Colors.green.shade700),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        "Thank you for your interest! Our team will contact you soon.",
-                        style: TextStyle(color: Colors.green.shade700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
 
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F9B8E), Color(0xFF1EC8D9)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.school, size: 50, color: Colors.white),
-                  const SizedBox(height: 15),
-                  const Text(
-                    "Get Your Own School App",
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    "Try the demo then get a fully customized app for your school",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth > 650;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isWide ? 45 : 20,
+              vertical: 22,
             ),
-
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Form(
-                key: _formKey,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 650),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildTextField(
-                      controller: _nameController,
-                      label: "Your Name *",
-                      icon: Icons.person,
+
+                    // SUBMISSION STATUS
+                    if (_hasSubmitted)
+                      Container(
+                        padding: const EdgeInsets.all(15),
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade50,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.green.shade200,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle,
+                              color: Colors.green.shade700,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                "Thank you for your interest! Our team will contact you soon.",
+                                style: TextStyle(
+                                  color: Colors.green.shade700,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // HERO CARD
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 28,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [primary, secondary],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.20),
+                            blurRadius: 20,
+                            offset: const Offset(0, 9),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            height: 85,
+                            width: 85,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.school_rounded,
+                              size: 48,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            "Get Your Own School App",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "Try the demo then get a fully customized app for your school",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 15),
-                    _buildTextField(
-                      controller: _schoolNameController,
-                      label: "School Name *",
-                      icon: Icons.school,
-                    ),
-                    const SizedBox(height: 15),
-                    _buildTextField(
-                      controller: _emailController,
-                      label: "Email Address *",
-                      icon: Icons.email,
-                      keyboardType: TextInputType.emailAddress,
-                    ),
-                    const SizedBox(height: 15),
-                    _buildTextField(
-                      controller: _phoneController,
-                      label: "Phone Number *",
-                      icon: Icons.phone,
-                      keyboardType: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 15),
-                    _buildTextField(
-                      controller: _messageController,
-                      label: "Message (Optional)",
-                      icon: Icons.message,
-                      maxLines: 3,
-                    ),
+
                     const SizedBox(height: 25),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: _isSubmitting ? null : _submitLead,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F9B8E),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+
+                    // FORM CARD
+                    Container(
+                      padding: EdgeInsets.all(isWide ? 28 : 20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: const Color(0xFFE8EFF1),
                         ),
-                        child: _isSubmitting
-                            ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.045),
+                            blurRadius: 22,
+                            offset: const Offset(0, 7),
                           ),
-                        )
-                            : const Text(
-                          "Get Your School App",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+
+                            const Text(
+                              "School Details",
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: dark,
+                              ),
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            Text(
+                              "Please fill in your details below",
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.blueGrey.shade400,
+                              ),
+                            ),
+
+                            const SizedBox(height: 25),
+
+                            _buildTextField(
+                              controller: _nameController,
+                              label: "Your Name *",
+                              icon: Icons.person_outline_rounded,
+                            ),
+
+                            const SizedBox(height: 19),
+
+                            _buildTextField(
+                              controller: _schoolNameController,
+                              label: "School Name *",
+                              icon: Icons.school_outlined,
+                            ),
+
+                            const SizedBox(height: 19),
+
+                            _buildTextField(
+                              controller: _emailController,
+                              label: "Email Address *",
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+
+                            const SizedBox(height: 19),
+
+                            _buildTextField(
+                              controller: _phoneController,
+                              label: "Phone Number *",
+                              icon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
+                            ),
+
+                            const SizedBox(height: 19),
+
+                            _buildTextField(
+                              controller: _messageController,
+                              label: "Message (Optional)",
+                              icon: Icons.message_outlined,
+                              maxLines: 3,
+                            ),
+
+                            const SizedBox(height: 28),
+
+                            // SUBMIT BUTTON
+                            SizedBox(
+                              width: double.infinity,
+                              height: 56,
+                              child: ElevatedButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : _submitLead,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primary,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor:
+                                  primary.withValues(alpha: 0.5),
+                                  elevation: 3,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                ),
+                                child: _isSubmitting
+                                    ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                    : const Text(
+                                  "Get Your School App",
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 12),
+
+                            // TRY DEMO
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: OutlinedButton(
+                                onPressed: _skipToApp,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: primary,
+                                  side: const BorderSide(
+                                    color: primary,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: const Text(
+                                  "Try Demo First",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: dark,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _skipToApp,
-                      child: const Text(
-                        "Try Demo First",
-                        style: TextStyle(color: Colors.black),
+
+                    const SizedBox(height: 25),
+
+                    // WHAT YOU WILL GET CARD
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFFE8EFF1),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.workspace_premium_rounded,
+                                color: primary,
+                                size: 23,
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                "What You'll Get:",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 17,
+                                  color: dark,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          _infoRow(
+                            Icons.verified_rounded,
+                            "Your own branded app with school logo",
+                          ),
+
+                          _infoRow(
+                            Icons.color_lens_rounded,
+                            "Custom colors & school name",
+                          ),
+
+                          _infoRow(
+                            Icons.store_rounded,
+                            "Published on Google Play Store",
+                          ),
+
+                          _infoRow(
+                            Icons.security_rounded,
+                            "Secure & dedicated database",
+                          ),
+
+                          _infoRow(
+                            Icons.support_agent_rounded,
+                            "Free support & lifetime updates",
+                          ),
+                        ],
                       ),
                     ),
+
+                    const SizedBox(height: 25),
                   ],
                 ),
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    "What You'll Get:",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _infoRow(Icons.verified, "Your own branded app with school logo"),
-                  _infoRow(Icons.color_lens, "Custom colors & school name"),
-                  _infoRow(Icons.store, "Published on Google Play Store"),
-                  _infoRow(Icons.security, "Secure & dedicated database"),
-                  _infoRow(Icons.support_agent, "Free support & lifetime updates"),
-                ],
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
+
+  // --------------------------------------------------
+  // PROFESSIONAL TEXT FIELD
+  // --------------------------------------------------
 
   Widget _buildTextField({
     required TextEditingController controller,
@@ -456,46 +650,126 @@ class _DemoScreenState extends State<DemoScreen> {
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      style: const TextStyle(
+        fontSize: 14,
+        color: dark,
+        fontWeight: FontWeight.w500,
+      ),
       validator: (value) {
-        if (label.contains('*') && (value == null || value.isEmpty)) {
+        if (label.contains('*') &&
+            (value == null || value.isEmpty)) {
           return "This field is required";
         }
-        if (label.contains('Email') && value != null && value.isNotEmpty) {
+
+        if (label.contains('Email') &&
+            value != null &&
+            value.isNotEmpty) {
           if (!value.contains('@') || !value.contains('.')) {
             return "Enter valid email";
           }
         }
-        if (label.contains('Phone') && value != null && value.isNotEmpty) {
+
+        if (label.contains('Phone') &&
+            value != null &&
+            value.isNotEmpty) {
           if (value.length < 10) {
             return "Enter valid phone number";
           }
         }
+
         return null;
       },
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color(0xFF0F9B8E)),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+        labelStyle: TextStyle(
+          color: Colors.blueGrey.shade500,
+          fontSize: 13,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF0F9B8E), width: 2),
+        prefixIcon: Icon(
+          icon,
+          color: primary,
+          size: 21,
         ),
         filled: true,
-        fillColor: Colors.grey.shade50,
+        fillColor: const Color(0xFFF7FAFB),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: Color(0xFFE3EBED),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: Color(0xFFE3EBED),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: primary,
+            width: 1.6,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
+            width: 1.5,
+          ),
+        ),
       ),
     );
   }
 
+  // --------------------------------------------------
+  // INFORMATION ROW
+  // --------------------------------------------------
+
   Widget _infoRow(IconData icon, String text) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: Colors.green),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
+          Container(
+            height: 27,
+            width: 27,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F7F2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: dark,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -148,13 +148,13 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       );
 
       final resolvedComplaints =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('complaints')
-              .where('status', whereIn: ['resolved', 'rejected'])
-              .where('updatedAt', isLessThan: Timestamp.fromDate(cutoffDate))
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('complaints')
+          .where('status', whereIn: ['resolved', 'rejected'])
+          .where('updatedAt', isLessThan: Timestamp.fromDate(cutoffDate))
+          .get();
 
       if (resolvedComplaints.docs.isNotEmpty) {
         final batch = FirebaseFirestore.instance.batch();
@@ -185,28 +185,28 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Delete Complaint"),
+        content: Text(
+          "Are you sure you want to delete this complaint?\n\n\"$title\"\n\nThis action cannot be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey),
             ),
-            title: const Text("Delete Complaint"),
-            content: Text(
-              "Are you sure you want to delete this complaint?\n\n\"$title\"\n\nThis action cannot be undone.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text(
-                  "Cancel",
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Delete"),
-              ),
-            ],
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
     );
 
     if (shouldDelete == true) {
@@ -238,9 +238,9 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
   }
 
   TextEditingController _getResponseController(
-    String complaintId,
-    String? initialValue,
-  ) {
+      String complaintId,
+      String? initialValue,
+      ) {
     if (!_responseControllers.containsKey(complaintId)) {
       _responseControllers[complaintId] = TextEditingController(
         text: initialValue ?? '',
@@ -252,41 +252,76 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
-        title: const Text(
-          "Complaints Management",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.blue,
+        automaticallyImplyLeading: true,
+        toolbarHeight: 70,
+        backgroundColor: const Color(0xFF142B52),
         foregroundColor: Colors.white,
         elevation: 0,
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(icon: Icon(Icons.pending), text: "All Complaints"),
-            Tab(icon: Icon(Icons.bar_chart), text: "Statistics"),
+        titleSpacing: 18,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Complaints', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+            SizedBox(height: 2),
+            Text('School support & resolution centre', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w400)),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_sweep),
+            tooltip: 'Bulk delete',
             onPressed: _showBulkDeleteDialog,
-            tooltip: "Bulk Delete",
+            icon: const Icon(Icons.delete_sweep_outlined),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
             onPressed: () => setState(() {}),
-            tooltip: "Refresh",
+            icon: const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 6),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Container(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            color: const Color(0xFF142B52),
+            child: TabBar(
+              controller: _tabController,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              tabs: const [
+                Tab(height: 42, icon: Icon(Icons.inbox_rounded, size: 17), text: 'Complaints'),
+                Tab(height: 42, icon: Icon(Icons.insights_rounded, size: 17), text: 'Insights'),
+              ],
+            ),
+          ),
+        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [_buildComplaintsList(), _buildStatisticsTab()],
+      body: Stack(
+        children: [
+          TabBarView(
+            controller: _tabController,
+            children: [_buildComplaintsList(), _buildStatisticsTab()],
+          ),
+          if (_isLoading)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.08),
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -296,40 +331,40 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text("Bulk Delete"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.check_circle, color: Colors.green),
+              title: const Text("Delete All Resolved"),
+              onTap: () {
+                Navigator.pop(context);
+                _bulkDeleteByStatus('resolved');
+              },
             ),
-            title: const Text("Bulk Delete"),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.check_circle, color: Colors.green),
-                  title: const Text("Delete All Resolved"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _bulkDeleteByStatus('resolved');
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.cancel, color: Colors.red),
-                  title: const Text("Delete All Rejected"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _bulkDeleteByStatus('rejected');
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.delete_forever, color: Colors.red),
-                  title: const Text("Delete All (Pending & Progress)"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _bulkDeleteAll();
-                  },
-                ),
-              ],
+            ListTile(
+              leading: const Icon(Icons.cancel, color: Colors.red),
+              title: const Text("Delete All Rejected"),
+              onTap: () {
+                Navigator.pop(context);
+                _bulkDeleteByStatus('rejected');
+              },
             ),
-          ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever, color: Colors.red),
+              title: const Text("Delete All (Pending & Progress)"),
+              onTap: () {
+                Navigator.pop(context);
+                _bulkDeleteAll();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -338,34 +373,34 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text("Confirm Bulk Delete"),
-            content: Text(
-              "Delete all $status complaints? This cannot be undone.",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Delete All"),
-              ),
-            ],
+        title: const Text("Confirm Bulk Delete"),
+        content: Text(
+          "Delete all $status complaints? This cannot be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete All"),
+          ),
+        ],
+      ),
     );
 
     if (confirm == true) {
       setState(() => _isLoading = true);
       try {
         final complaints =
-            await FirebaseFirestore.instance
-                .collection('schools')
-                .doc(AppConfig.schoolId)
-                .collection('complaints')
-                .where('status', isEqualTo: status)
-                .get();
+        await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(AppConfig.schoolId)
+            .collection('complaints')
+            .where('status', isEqualTo: status)
+            .get();
 
         final batch = FirebaseFirestore.instance.batch();
         for (var doc in complaints.docs) {
@@ -388,7 +423,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
           );
         }
       } finally {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
@@ -398,33 +433,33 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text("⚠️ DANGER ZONE"),
-            content: const Text(
-              "Delete ALL complaints including pending? This action is IRREVERSIBLE!",
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text("Delete Everything"),
-              ),
-            ],
+        title: const Text("⚠️ DANGER ZONE"),
+        content: const Text(
+          "Delete ALL complaints including pending? This action is IRREVERSIBLE!",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete Everything"),
+          ),
+        ],
+      ),
     );
 
     if (confirm == true) {
       setState(() => _isLoading = true);
       try {
         final complaints =
-            await FirebaseFirestore.instance
-                .collection('schools')
-                .doc(AppConfig.schoolId)
-                .collection('complaints')
-                .get();
+        await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(AppConfig.schoolId)
+            .collection('complaints')
+            .get();
 
         final batch = FirebaseFirestore.instance.batch();
         for (var doc in complaints.docs) {
@@ -447,7 +482,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
           );
         }
       } finally {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
@@ -455,16 +490,37 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
   Widget _buildComplaintsList() {
     return Column(
       children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 2),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE7ECF4)),
+          ),
+          child: const Row(
+            children: [
+              CircleAvatar(radius: 21, backgroundColor: Color(0xFFEAF1FC), child: Icon(Icons.support_agent_rounded, color: Color(0xFF2862A8), size: 22)),
+              SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Teacher & Student (parent) concerns', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+                SizedBox(height: 3),
+                Text('Review, respond and track each request', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              ])),
+            ],
+          ),
+        ),
         _buildFilterChips(),
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
             stream:
-                FirebaseFirestore.instance
-                    .collection('schools')
-                    .doc(AppConfig.schoolId)
-                    .collection('complaints')
-                    .orderBy('createdAt', descending: true)
-                    .snapshots(),
+            FirebaseFirestore.instance
+                .collection('schools')
+                .doc(AppConfig.schoolId)
+                .collection('complaints')
+                .orderBy('createdAt', descending: true)
+                .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -551,7 +607,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
               return RefreshIndicator(
                 onRefresh: () async => setState(() {}),
                 child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: complaints.length,
                   itemBuilder: (context, index) {
                     final complaint = complaints[index];
@@ -601,48 +657,40 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
 
   Widget _buildFilterChips() {
     final filters = [
-      {'label': 'All', 'value': 'all', 'color': Colors.grey},
-      {'label': 'Pending', 'value': 'pending', 'color': Colors.orange},
-      {'label': 'In Progress', 'value': 'in_progress', 'color': Colors.blue},
-      {'label': 'Resolved', 'value': 'resolved', 'color': Colors.green},
-      {'label': 'Rejected', 'value': 'rejected', 'color': Colors.red},
+      {'label': 'All', 'value': 'all', 'color': const Color(0xFF475569)},
+      {'label': 'Pending', 'value': 'pending', 'color': const Color(0xFFD97706)},
+      {'label': 'In Progress', 'value': 'in_progress', 'color': const Color(0xFF2563EB)},
+      {'label': 'Resolved', 'value': 'resolved', 'color': const Color(0xFF15803D)},
+      {'label': 'Rejected', 'value': 'rejected', 'color': const Color(0xFFDC2626)},
     ];
 
-    return Container(
-      height: 50,
-      margin: const EdgeInsets.only(top: 8),
-      child: ListView.builder(
+    return SizedBox(
+      height: 54,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
         itemCount: filters.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final filter = filters[index];
-          final isSelected = _selectedFilter == filter['value'];
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: Text(
-                filter['label'] as String,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : filter['color'] as Color,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                ),
-              ),
-              selected: isSelected,
-              onSelected: (selected) {
-                setState(() {
-                  _selectedFilter =
-                      selected ? filter['value'] as String : "all";
-                });
-              },
-              backgroundColor: Colors.white,
-              selectedColor: filter['color'] as Color,
-              checkmarkColor: Colors.white,
-              side: BorderSide(
-                color: (filter['color'] as Color).withOpacity(0.3),
-              ),
-              shape: const StadiumBorder(),
+          final value = filter['value'] as String;
+          final color = filter['color'] as Color;
+          final selected = _selectedFilter == value;
+          return ChoiceChip(
+            label: Text(filter['label'] as String),
+            selected: selected,
+            onSelected: (_) => setState(() => _selectedFilter = value),
+            showCheckmark: false,
+            labelStyle: TextStyle(
+              color: selected ? Colors.white : const Color(0xFF475569),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
+            backgroundColor: Colors.white,
+            selectedColor: color,
+            side: BorderSide(color: selected ? color : const Color(0xFFE2E8F0)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           );
         },
       ),
@@ -671,17 +719,24 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       builder: (context, setStateCard) {
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
-          elevation: 2,
+          color: Colors.white,
+          elevation: 0,
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side:
-                status == 'pending'
-                    ? BorderSide(color: Colors.orange.shade300, width: 1.5)
-                    : BorderSide.none,
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: status == 'pending'
+                  ? const Color(0xFFF5D6A4)
+                  : const Color(0xFFE7ECF4),
+              width: 1,
+            ),
           ),
           child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            childrenPadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
             leading: CircleAvatar(
-              backgroundColor: statusConfig['color'].withOpacity(0.1),
+              backgroundColor: (statusConfig['color'] as Color).withValues(alpha: 0.10),
               child: Icon(
                 statusConfig['icon'],
                 color: statusConfig['color'],
@@ -742,9 +797,9 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                     color: Colors.red,
                     onPressed:
                         () => _deleteComplaint(
-                          complaintId,
-                          data['title'] ?? 'Complaint',
-                        ),
+                      complaintId,
+                      data['title'] ?? 'Complaint',
+                    ),
                     tooltip: "Delete",
                   ),
                 Container(
@@ -753,7 +808,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: statusConfig['color'].withOpacity(0.1),
+                    color: (statusConfig['color'] as Color).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -769,7 +824,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
             ),
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -780,15 +835,15 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color:
-                              daysSinceResolution >= _autoDeleteDays - 2
-                                  ? Colors.red.shade50
-                                  : Colors.orange.shade50,
+                          daysSinceResolution >= _autoDeleteDays - 2
+                              ? Colors.red.shade50
+                              : Colors.orange.shade50,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color:
-                                daysSinceResolution >= _autoDeleteDays - 2
-                                    ? Colors.red.shade200
-                                    : Colors.orange.shade200,
+                            daysSinceResolution >= _autoDeleteDays - 2
+                                ? Colors.red.shade200
+                                : Colors.orange.shade200,
                           ),
                         ),
                         child: Row(
@@ -799,9 +854,9 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                                   : Icons.info_outline,
                               size: 20,
                               color:
-                                  daysSinceResolution >= _autoDeleteDays - 2
-                                      ? Colors.red
-                                      : Colors.orange,
+                              daysSinceResolution >= _autoDeleteDays - 2
+                                  ? Colors.red
+                                  : Colors.orange,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -812,9 +867,9 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                                 style: TextStyle(
                                   fontSize: 12,
                                   color:
-                                      daysSinceResolution >= _autoDeleteDays - 2
-                                          ? Colors.red.shade700
-                                          : Colors.orange.shade700,
+                                  daysSinceResolution >= _autoDeleteDays - 2
+                                      ? Colors.red.shade700
+                                      : Colors.orange.shade700,
                                 ),
                               ),
                             ),
@@ -880,17 +935,18 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                       readOnly: status == 'resolved' || status == 'rejected',
                       decoration: InputDecoration(
                         hintText:
-                            status == 'resolved' || status == 'rejected'
-                                ? "Complaint is ${status}"
-                                : "Type your response here...",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        status == 'resolved' || status == 'rejected'
+                            ? "Complaint is ${status}"
+                            : "Type your response here...",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF3974C6), width: 1.5)),
+                        contentPadding: const EdgeInsets.all(14),
                         filled: true,
                         fillColor:
-                            (status == 'resolved' || status == 'rejected')
-                                ? Colors.grey.shade50
-                                : Colors.white,
+                        (status == 'resolved' || status == 'rejected')
+                            ? Colors.grey.shade50
+                            : Colors.white,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -900,9 +956,10 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                       value: status,
                       decoration: InputDecoration(
                         labelText: "Update Status",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF3974C6), width: 1.5)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                       ),
                       items: [
                         const DropdownMenuItem(
@@ -935,17 +992,17 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                         ),
                       ],
                       onChanged:
-                          (status == 'resolved' || status == 'rejected')
-                              ? null
-                              : (newStatus) {
-                                if (newStatus != null) {
-                                  _updateComplaintStatus(
-                                    complaintId,
-                                    newStatus,
-                                  );
-                                  setStateCard(() {});
-                                }
-                              },
+                      (status == 'resolved' || status == 'rejected')
+                          ? null
+                          : (newStatus) {
+                        if (newStatus != null) {
+                          _updateComplaintStatus(
+                            complaintId,
+                            newStatus,
+                          );
+                          setStateCard(() {});
+                        }
+                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -954,35 +1011,36 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         onPressed:
-                            (status == 'resolved' || status == 'rejected') ||
-                                    isProcessing
-                                ? null
-                                : () async {
-                                  setStateCard(() => isProcessing = true);
-                                  await _submitResponse(
-                                    complaintId,
-                                    responseController.text.trim(),
-                                    status,
-                                  );
-                                  setStateCard(() => isProcessing = false);
-                                },
-                        icon:
+                        (status == 'resolved' || status == 'rejected') ||
                             isProcessing
-                                ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                                : const Icon(Icons.send, size: 18),
+                            ? null
+                            : () async {
+                          setStateCard(() => isProcessing = true);
+                          await _submitResponse(
+                            complaintId,
+                            responseController.text.trim(),
+                            status,
+                          );
+                          setStateCard(() => isProcessing = false);
+                        },
+                        icon:
+                        isProcessing
+                            ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                            : const Icon(Icons.send, size: 18),
                         label: Text(
                           isProcessing ? "Sending..." : "Send Response",
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
+                          backgroundColor: const Color(0xFF245DA8),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -999,9 +1057,9 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                         child: OutlinedButton.icon(
                           onPressed:
                               () => _deleteComplaint(
-                                complaintId,
-                                data['title'] ?? 'Complaint',
-                              ),
+                            complaintId,
+                            data['title'] ?? 'Complaint',
+                          ),
                           icon: const Icon(Icons.delete, size: 18),
                           label: const Text("Delete Complaint"),
                           style: OutlinedButton.styleFrom(
@@ -1158,11 +1216,11 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
   Widget _buildStatisticsTab() {
     return StreamBuilder<QuerySnapshot>(
       stream:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('complaints')
-              .snapshots(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('complaints')
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -1237,11 +1295,12 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Colors.blue, Colors.lightBlue],
+                    colors: [Color(0xFF142B52), Color(0xFF2868B5)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: const Color(0xFF142B52).withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 8))],
                 ),
                 child: Column(
                   children: [
@@ -1289,6 +1348,7 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
+                childAspectRatio: 1.65,
                 children: [
                   _buildStatCard(
                     "Pending",
@@ -1369,98 +1429,89 @@ class _AdminComplaintsPageState extends State<AdminComplaintsPage>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE7ECF4)),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
+          BoxShadow(color: const Color(0xFF172B4D).withValues(alpha: 0.045), blurRadius: 16, offset: const Offset(0, 5)),
         ],
       ),
-      child: Column(
+      child: Row(
         children: [
-          Icon(icon, color: color, size: 28),
-          const SizedBox(height: 8),
-          Text(
-            count.toString(),
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: color,
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(13)),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(count.toString(), style: TextStyle(fontSize: 24, height: 1.1, fontWeight: FontWeight.w800, color: const Color(0xFF172B4D))),
+                const SizedBox(height: 4),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+              ],
             ),
           ),
-          Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
     );
   }
 
   Widget _buildCategoryBreakdown(List<QueryDocumentSnapshot> complaints) {
-    Map<String, int> categoryCount = {};
-
-    for (var doc in complaints) {
+    final Map<String, int> categoryCount = {};
+    for (final doc in complaints) {
       final data = doc.data() as Map<String, dynamic>;
-      final category = data['category'] ?? 'Other';
+      final category = (data['category'] ?? 'Other').toString();
       categoryCount[category] = (categoryCount[category] ?? 0) + 1;
     }
 
-    final categories = categoryCount.keys.toList();
-    categories.sort();
-
+    final categories = categoryCount.keys.toList()..sort();
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE7ECF4)),
+        boxShadow: [BoxShadow(color: const Color(0xFF172B4D).withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 5))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Category Breakdown",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          ...categories.map(
-            (category) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 120,
-                    child: Text(category, style: const TextStyle(fontSize: 13)),
-                  ),
-                  Expanded(
-                    child: LinearProgressIndicator(
-                      value: categoryCount[category]! / complaints.length,
-                      backgroundColor: Colors.grey.shade200,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        Colors.orange,
-                      ),
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(4),
+          const Text('Complaints by category', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+          const SizedBox(height: 4),
+          const Text('Distribution of submitted concerns', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          const SizedBox(height: 18),
+          if (categories.isEmpty)
+            const Text('No category data available', style: TextStyle(color: Color(0xFF64748B), fontSize: 12))
+          else
+            ...categories.map((category) {
+              final count = categoryCount[category]!;
+              final ratio = complaints.isEmpty ? 0.0 : count / complaints.length;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 15),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(category, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155)))),
+                        Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+                        const SizedBox(width: 8),
+                        Text('${(ratio * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "${categoryCount[category]}",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: LinearProgressIndicator(value: ratio, minHeight: 7, backgroundColor: const Color(0xFFF1F5F9), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF3974C6))),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );
