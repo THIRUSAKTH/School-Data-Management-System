@@ -88,7 +88,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   bool _showAttendanceChart = false;
   bool _showFeeChart = false;
 
-  String _selectedAcademicYear = '2026-2027';
+  String _selectedAcademicYear = '2026-27';
 
   // All dashboard sections are inside this one primary scrollable.
   // ScrollPosition.ensureVisible calculates the correct offset from the
@@ -478,27 +478,124 @@ class _AdminDashboardState extends State<AdminDashboard> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.18),
+              Wrap(
+                spacing: 9,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: const Text(
+                      'ADMINISTRATOR WORKSPACE',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-                child: const Text(
-                  'ADMINISTRATOR WORKSPACE',
-                  style: TextStyle(
+                  PopupMenuButton<String>(
+                    tooltip: 'Select academic year',
+                    initialValue: _selectedAcademicYear,
+                    position: PopupMenuPosition.under,
                     color: Colors.white,
-                    fontSize: 10,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w700,
+                    surfaceTintColor: Colors.white,
+                    elevation: 10,
+                    shadowColor: const Color(0xFF17213B).withValues(alpha: 0.14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(color: Color(0xFFE7ECF4)),
+                    ),
+                    onSelected: (year) {
+                      if (year != _selectedAcademicYear) {
+                        setState(() => _selectedAcademicYear = year);
+                      }
+                    },
+                    itemBuilder: (context) {
+                      const years = ['2026-27', '2025-26'];
+                      return years.map((year) {
+                        final isSelected = year == _selectedAcademicYear;
+                        return PopupMenuItem<String>(
+                          value: year,
+                          height: 44,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  year,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? const Color(0xFF174EA6)
+                                        : const Color(0xFF26324B),
+                                    fontSize: 13,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 17,
+                                  color: Color(0xFF245DB5),
+                                ),
+                            ],
+                          ),
+                        );
+                      }).toList();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.calendar_month_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _selectedAcademicYear,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
               const SizedBox(height: 15),
               Text(
@@ -635,106 +732,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ),
 
       actions: [
-        PopupMenuButton<String>(
-          tooltip: 'Select academic year',
-          initialValue: _selectedAcademicYear,
-          position: PopupMenuPosition.under,
-          color: Colors.white,
-          surfaceTintColor: Colors.white,
-          elevation: 10,
-          shadowColor: const Color(0xFF17213B).withValues(alpha: 0.14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFE7ECF4)),
-          ),
-          onSelected: (year) {
-            if (year != _selectedAcademicYear) {
-              setState(() => _selectedAcademicYear = year);
-            }
-          },
-          itemBuilder: (context) {
-            const years = ['2026-2027', '2025-2026'];
-
-            return years.map((year) {
-              final isSelected = year == _selectedAcademicYear;
-              return PopupMenuItem<String>(
-                value: year,
-                height: 48,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_month_rounded,
-                      size: 18,
-                      color:
-                      isSelected
-                          ? const Color(0xFF245DB5)
-                          : Colors.blueGrey.shade400,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        year,
-                        style: TextStyle(
-                          color:
-                          isSelected
-                              ? const Color(0xFF174EA6)
-                              : const Color(0xFF26324B),
-                          fontSize: 13,
-                          fontWeight:
-                          isSelected ? FontWeight.w800 : FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (isSelected)
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 18,
-                        color: Color(0xFF245DB5),
-                      ),
-                  ],
-                ),
-              );
-            }).toList();
-          },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 42),
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5FD),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: const Color(0xFFD9E5F8), width: 1),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.calendar_month_rounded,
-                  size: 17,
-                  color: Color(0xFF245DB5),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  _selectedAcademicYear,
-                  style: const TextStyle(
-                    color: Color(0xFF174EA6),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-                const SizedBox(width: 3),
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: Color(0xFF245DB5),
-                ),
-              ],
-            ),
-          ),
-        ),
         Padding(
-          padding: const EdgeInsets.only(right: 10, left: 4),
+          padding: const EdgeInsets.only(right: 5, left: 4),
           child: Tooltip(
             message: 'Open complaints management',
             child: Material(
@@ -752,8 +751,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 },
                 child: Container(
                   constraints: const BoxConstraints(
-                    minWidth: 42,
-                    minHeight: 42,
+                    minWidth: 32,
+                    minHeight: 32,
                   ),
                   padding: EdgeInsets.symmetric(
                     horizontal:
@@ -772,17 +771,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         color: Color(0xFF6846B8),
                         size: 19,
                       ),
-                      // if (MediaQuery.of(context).size.width >= 500) ...[
-                      //   const SizedBox(width: 7),
-                      //   const Text(
-                      //     'Complaints',
-                      //     style: TextStyle(
-                      //       color: Color(0xFF503394),
-                      //       fontSize: 12,
-                      //       fontWeight: FontWeight.w700,
-                      //     ),
-                      //   ),
-                      // ],
                     ],
                   ),
                 ),
@@ -857,11 +845,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return Card(
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.outbox_outlined)),
-        title: const Text('Sent Updates', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Sent Updates',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         subtitle: const Text('Review notices and updates sent by Admin'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const SentDashboardUpdatesPage())),
+        onTap:
+            () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const SentDashboardUpdatesPage(),
+          ),
+        ),
       ),
     );
   }
@@ -986,7 +982,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => SubjectManagementPage(schoolId: widget.schoolId),
+                  builder:
+                      (_) => SubjectManagementPage(schoolId: widget.schoolId),
                 ),
               ),
             ),

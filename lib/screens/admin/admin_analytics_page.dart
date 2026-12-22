@@ -19,21 +19,16 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  String _selectedAttendancePeriod = "month";
-  String _selectedPerformancePeriod = "month";
-  String _selectedClass = "All Classes";
   bool _isLoading = true;
   String _errorMessage = '';
 
   // Data storage
-  Map<String, dynamic> _attendanceData = {};
-  Map<String, dynamic> _feeData = {};
-  Map<String, dynamic> _performanceData = {};
+  final Map<String, dynamic> _attendanceData = {};
+  final Map<String, dynamic> _feeData = {};
+  final Map<String, dynamic> _performanceData = {};
 
   // Performance data from Firebase
   List<Map<String, dynamic>> _studentsList = [];
-  List<Map<String, dynamic>> _classesList = [];
-  List<Map<String, dynamic>> _subjectsList = [];
 
   @override
   void initState() {
@@ -84,42 +79,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             };
           }).toList();
 
-      // Extract unique classes
-      Set<String> uniqueClasses = {};
-      for (var student in _studentsList) {
-        String className = student['className'].toString();
-        String section = student['section'].toString();
-        String fullClass =
-        section.isNotEmpty ? "$className-$section" : className;
-        uniqueClasses.add(fullClass);
-      }
 
-      _classesList = uniqueClasses.map((c) => {'name': c}).toList();
-      _classesList.sort((a, b) => a['name'].compareTo(b['name']));
-
-      // Load subjects
-      final subjectsSnapshot =
-      await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(widget.schoolId)
-          .collection('subjects')
-          .get();
-
-      if (subjectsSnapshot.docs.isNotEmpty) {
-        _subjectsList =
-            subjectsSnapshot.docs.map((doc) {
-              final data = doc.data();
-              return {'id': doc.id, 'name': data['name'] ?? 'Unknown'};
-            }).toList();
-      } else {
-        _subjectsList = [
-          {'id': '1', 'name': 'Mathematics'},
-          {'id': '2', 'name': 'Science'},
-          {'id': '3', 'name': 'English'},
-          {'id': '4', 'name': 'Social Studies'},
-          {'id': '5', 'name': 'Computer Science'},
-        ];
-      }
     } catch (e) {
       debugPrint('Error loading students/subjects: $e');
       if (mounted) setState(() => _errorMessage = 'Failed to load student data: $e');
@@ -222,7 +182,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   (heatmapData[month]![dayOfMonth] ?? 0) + 1;
             }
           } catch (e) {
-            // Invalid date format
+            debugPrint('Skipping invalid attendance date "$date": $e');
           }
         }
       }
@@ -303,7 +263,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           weeklyPresent[dayName] =
               (weeklyPresent[dayName] ?? 0) + p + (l * 0.5).round();
         }
-      } catch (e) {}
+      } catch (e) {
+        debugPrint('Skipping invalid weekly attendance date "$date": $e');
+      }
     }
 
     for (var day in weeklyRates.keys) {
@@ -468,21 +430,22 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
       for (var student in studentAverages) {
         double avg = student['average'];
-        if (avg >= 90)
+        if (avg >= 90) {
           gradeDistribution['A+ (90-100)'] =
               (gradeDistribution['A+ (90-100)'] ?? 0) + 1;
-        else if (avg >= 80)
+        } else if (avg >= 80) {
           gradeDistribution['A (80-89)'] =
               (gradeDistribution['A (80-89)'] ?? 0) + 1;
-        else if (avg >= 70)
+        } else if (avg >= 70) {
           gradeDistribution['B (70-79)'] =
               (gradeDistribution['B (70-79)'] ?? 0) + 1;
-        else if (avg >= 60)
+        } else if (avg >= 60) {
           gradeDistribution['C (60-69)'] =
               (gradeDistribution['C (60-69)'] ?? 0) + 1;
-        else
+        } else {
           gradeDistribution['D (Below 60)'] =
               (gradeDistribution['D (Below 60)'] ?? 0) + 1;
+        }
       }
 
       // Calculate class average
@@ -554,15 +517,26 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           ? _buildErrorWidget()
           : Column(
         children: [
-          _buildTopSummary(),
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildAttendanceTab(),
-                _buildFeesTab(),
-                _buildPerformanceTab(),
-              ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1500),
+                child: Column(
+                  children: [
+                    _buildTopSummary(),
+                    Expanded(
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildAttendanceTab(),
+                          _buildFeesTab(),
+                          _buildPerformanceTab(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -614,8 +588,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       backgroundColor: Colors.white,
       foregroundColor: navy,
       surfaceTintColor: Colors.transparent,
-      toolbarHeight: 76,
-      titleSpacing: 20,
+      toolbarHeight: MediaQuery.sizeOf(context).width < 380 ? 62 : 70,
+      titleSpacing: MediaQuery.sizeOf(context).width < 380 ? 10 : 16,
       title: Row(
         children: [
           Container(
@@ -628,7 +602,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             child: const Icon(Icons.analytics_rounded, color: blue, size: 23),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -637,20 +611,23 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   'School Analytics',
                   style: TextStyle(
                     color: navy,
-                    fontSize: 18,
+                    fontSize: MediaQuery.sizeOf(context).width < 380 ? 15 : 18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
                   ),
                 ),
                 SizedBox(height: 3),
-                Text(
-                  'Insights & performance overview',
-                  style: TextStyle(
-                    color: Color(0xFF8491A5),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                if (MediaQuery.sizeOf(context).width >= 380)
+                  Text(
+                    'Insights & performance overview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFF8491A5),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -728,7 +705,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
   Widget _buildTopSummary() {
     final totalStudents = _studentsList.length;
-    final totalCollected = (_feeData['totalCollected'] as num?)?.toDouble() ?? 0;
+    final totalCollected =
+        (_feeData['totalCollected'] as num?)?.toDouble() ?? 0;
     final totalPresent = _sumMapValues(
       Map<String, int>.from(_attendanceData['dailyPresent'] ?? {}),
     );
@@ -745,11 +723,22 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 3),
-      padding: const EdgeInsets.all(13),
+      margin: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width < 380 ? 8 : 12,
+        8,
+        MediaQuery.sizeOf(context).width < 380 ? 8 : 12,
+        3,
+      ),
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).width < 380 ? 10 : 13,
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF172B4D), Color(0xFF244D86), Color(0xFF356AE6)],
+          colors: [
+            Color(0xFF172B4D),
+            Color(0xFF244D86),
+            Color(0xFF356AE6),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -764,16 +753,29 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 520;
           final metrics = [
-            _miniCard('Total students', totalStudents.toString(),
-                Icons.groups_rounded, Colors.white),
-            _miniCard('Attendance rate', '${attendanceRate.toStringAsFixed(1)}%',
-                Icons.fact_check_rounded, Colors.white),
-            _miniCard('Fees collected',
-                '₹${NumberFormat.compact().format(totalCollected)}',
-                Icons.account_balance_wallet_rounded, Colors.white),
+            (
+            title: 'Total students',
+            value: totalStudents.toString(),
+            icon: Icons.groups_rounded,
+            ),
+            (
+            title: 'Attendance',
+            value: '${attendanceRate.toStringAsFixed(1)}%',
+            icon: Icons.fact_check_rounded,
+            ),
+            (
+            title: 'Fees collected',
+            value: '₹${NumberFormat.compact().format(totalCollected)}',
+            icon: Icons.account_balance_wallet_rounded,
+            ),
           ];
+
+          final canFitAll = constraints.maxWidth >= 520;
+          final cardWidth = canFitAll
+              ? (constraints.maxWidth - 24) / 3
+              : 145.0;
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -794,42 +796,31 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   fontSize: 11,
                 ),
               ),
-              const SizedBox(height: 18),
-              if (compact)
-                Row(
+              const SizedBox(height: 14),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: canFitAll
+                    ? const NeverScrollableScrollPhysics()
+                    : const BouncingScrollPhysics(),
+                child: Row(
                   children: [
                     for (int i = 0; i < metrics.length; i++) ...[
-                      Expanded(
+                      SizedBox(
+                        width: cardWidth,
                         child: _miniCard(
-                          ['Total students', 'Attendance', 'Fees collected'][i],
-                          [
-                            totalStudents.toString(),
-                            '${attendanceRate.toStringAsFixed(1)}%',
-                            '₹${NumberFormat.compact().format(totalCollected)}',
-                          ][i],
-                          [
-                            Icons.groups_rounded,
-                            Icons.fact_check_rounded,
-                            Icons.account_balance_wallet_rounded,
-                          ][i],
+                          metrics[i].title,
+                          metrics[i].value,
+                          metrics[i].icon,
                           Colors.white,
                           compact: true,
                         ),
                       ),
-                      if (i != metrics.length - 1) const SizedBox(width: 7),
-                    ],
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    for (int i = 0; i < metrics.length; i++) ...[
-                      Expanded(child: metrics[i]),
                       if (i != metrics.length - 1)
                         const SizedBox(width: 12),
                     ],
                   ],
                 ),
+              ),
             ],
           );
         },
@@ -931,7 +922,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       onRefresh: _initializeData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 10 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1021,7 +1012,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
               rates[i] >= 75
                   ? Colors.green
                   : (rates[i] >= 50 ? Colors.orange : Colors.red),
-              width: 24,
+              width: MediaQuery.sizeOf(context).width < 380 ? 16 : 24,
               borderRadius: BorderRadius.circular(7),
             ),
           ],
@@ -1030,7 +1021,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 12 : 18),
       decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1041,7 +1032,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 175,
+            height: MediaQuery.sizeOf(context).width < 380 ? 155 : 210,
             child: BarChart(
               BarChartData(
                 barGroups: barGroups,
@@ -1150,9 +1141,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   Row(
                     children: [
                       SizedBox(
-                        width: 100,
+                        width: MediaQuery.sizeOf(context).width < 380 ? 72 : 100,
                         child: Text(
                           entry.key,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -1272,7 +1265,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       onRefresh: _initializeData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 10 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1357,6 +1350,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             itemBuilder: (context, index) {
               final entry = sorted[index];
               return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: CircleAvatar(
                   backgroundColor: Colors.blue.shade50,
                   child: Text(
@@ -1427,6 +1422,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
             itemBuilder: (context, index) {
               final item = outstandingList[index];
               return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: CircleAvatar(
                   backgroundColor: Colors.red.shade50,
                   child: Text(
@@ -1468,7 +1465,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       onRefresh: _initializeData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 380 ? 10 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1490,29 +1487,32 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
     double topScore = _performanceData['topScore'] ?? 0;
     double passRate = _performanceData['passRate'] ?? 0;
 
-    return _buildResponsiveGrid(columns: 3, children: [
-      _buildSummaryCard(
-        "Class Average",
-        "${classAverage.toStringAsFixed(1)}%",
-        Icons.show_chart,
-        Colors.blue,
-        "Overall",
-      ),
-      _buildSummaryCard(
-        "Top Score",
-        "${topScore.toStringAsFixed(1)}%",
-        Icons.emoji_events,
-        Colors.orange,
-        "Highest",
-      ),
-      _buildSummaryCard(
-        "Pass Rate",
-        "${passRate.toStringAsFixed(1)}%",
-        Icons.check_circle,
-        Colors.green,
-        "Students passed",
-      ),
-    ]);
+    return _buildResponsiveGrid(
+        columns: 3,
+        // Responsive sizing keeps the three performance cards from overflowing.
+        children: [
+          _buildSummaryCard(
+            "Class Average",
+            "${classAverage.toStringAsFixed(1)}%",
+            Icons.show_chart,
+            Colors.blue,
+            "Overall",
+          ),
+          _buildSummaryCard(
+            "Top Score",
+            "${topScore.toStringAsFixed(1)}%",
+            Icons.emoji_events,
+            Colors.orange,
+            "Highest",
+          ),
+          _buildSummaryCard(
+            "Pass Rate",
+            "${passRate.toStringAsFixed(1)}%",
+            Icons.check_circle,
+            Colors.green,
+            "Students passed",
+          ),
+        ]);
   }
 
   Widget _buildSubjectWisePerformance() {
@@ -1562,9 +1562,11 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                   Row(
                     children: [
                       SizedBox(
-                        width: 100,
+                        width: MediaQuery.sizeOf(context).width < 380 ? 72 : 100,
                         child: Text(
                           entry.key,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -1639,6 +1641,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
                 orElse: () => {'name': 'Unknown', 'className': 'Unknown'},
               );
               return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: CircleAvatar(
                   backgroundColor: Colors.amber.shade100,
                   child: Text(
@@ -1756,15 +1760,23 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final count = columns == 3
-            ? (width < 420 ? 1 : width < 720 ? 2 : 3)
+            ? (width < 420 ? 1 : width < 900 ? 2 : 3)
             : (width < 340 ? 1 : 2);
+        final spacing = width < 380 ? 8.0 : 12.0;
+        // Give mobile cards enough height for title, value, icon and subtitle.
+        // The previous 1.45 ratio made cards too short on a 405px phone.
+        final ratio = count == 1
+            ? 2.2
+            : count == 2
+            ? (width < 520 ? 1.0 : 1.55)
+            : 1.55;
         return GridView.count(
           crossAxisCount: count,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: count == 1 ? 3.0 : (count == 2 ? 1.85 : 1.55),
+          crossAxisSpacing: spacing,
+          mainAxisSpacing: spacing,
+          childAspectRatio: ratio,
           children: children,
         );
       },
@@ -1778,64 +1790,76 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage>
       Color color,
       String subtitle,
       ) {
+    final compact = MediaQuery.sizeOf(context).width < 380;
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tight = constraints.maxWidth < 155;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF77849A),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF77849A),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: tight ? 29 : 34,
+                    height: tight ? 29 : 34,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: color, size: tight ? 16 : 18),
+                  ),
+                ],
+              ),
+              SizedBox(height: compact ? 8 : 12),
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: const Color(0xFF172B4D),
+                      fontSize: compact ? 20 : 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
                   ),
                 ),
               ),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF9AA5B5),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
                 ),
-                child: Icon(icon, color: color, size: 18),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: Color(0xFF172B4D),
-                fontSize: 23,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF9AA5B5),
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
