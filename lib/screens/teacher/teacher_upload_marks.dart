@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:schoolprojectjan/services/notification_service.dart';
 import '../../app_config.dart';
+import '../../services/report_card_sync_service.dart';
 
 class TeacherUploadMarksPage extends StatefulWidget {
   final String? selectedClass;
@@ -39,6 +40,7 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
   bool _isLoadingExams = false;
   bool _isLoadingStudents = false;
   bool _isPublishing = false;
+  int _visibilityDays = 7;
 
   @override
   void initState() {
@@ -64,22 +66,22 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
     try {
       final teacherUid = FirebaseAuth.instance.currentUser!.uid;
       final teacherDoc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('teachers')
-              .where('uid', isEqualTo: teacherUid)
-              .limit(1)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('teachers')
+          .where('uid', isEqualTo: teacherUid)
+          .limit(1)
+          .get();
 
       if (teacherDoc.docs.isNotEmpty) {
         final teacherData = teacherDoc.docs.first.data();
 
         List assignedClasses =
             teacherData['assignedClasses'] ??
-            teacherData['classes'] ??
-            teacherData['classAssignments'] ??
-            [];
+                teacherData['classes'] ??
+                teacherData['classAssignments'] ??
+                [];
 
         _availableClasses.clear();
 
@@ -140,12 +142,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
 
     try {
       final examsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exams')
-              .where('className', isEqualTo: _selectedClass)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('exams')
+          .where('className', isEqualTo: _selectedClass)
+          .get();
 
       _exams =
           examsSnapshot.docs.map((doc) {
@@ -159,7 +161,7 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
               'type': data['examType'] ?? 'Regular',
               'subjects': List<String>.from(subjectsRaw),
               'maxMarks':
-                  maxMarksRaw.map<int>((e) => (e as num).toInt()).toList(),
+              maxMarksRaw.map<int>((e) => (e as num).toInt()).toList(),
               'startDate': data['startDate'],
               'endDate': data['endDate'],
             };
@@ -195,12 +197,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
 
     try {
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: _selectedClass)
+          .get();
 
       final sectionsSet = <String>{};
       for (var doc in studentsSnapshot.docs) {
@@ -237,22 +239,22 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
 
     try {
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .where('section', isEqualTo: _selectedSection)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: _selectedClass)
+          .where('section', isEqualTo: _selectedSection)
+          .get();
 
       final marksSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exam_results')
-              .where('examId', isEqualTo: _selectedExam)
-              .where('subject', isEqualTo: _selectedSubject)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('exam_results')
+          .where('examId', isEqualTo: _selectedExam)
+          .where('subject', isEqualTo: _selectedSubject)
+          .get();
 
       final Map<String, Map<String, dynamic>> existingMarksMap = {};
       for (var doc in marksSnapshot.docs) {
@@ -271,9 +273,9 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
 
             _marksControllers[studentId] = TextEditingController(
               text:
-                  existingMark != null
-                      ? existingMark['marksObtained']?.toString() ?? ''
-                      : '',
+              existingMark != null
+                  ? existingMark['marksObtained']?.toString() ?? ''
+                  : '',
             );
             _remarksControllers[studentId] = TextEditingController(
               text: existingMark != null ? existingMark['remarks'] ?? '' : '',
@@ -313,12 +315,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
     if (_selectedExam == null) return false;
 
     final examDoc =
-        await FirebaseFirestore.instance
-            .collection('schools')
-            .doc(AppConfig.schoolId)
-            .collection('exams')
-            .doc(_selectedExam)
-            .get();
+    await FirebaseFirestore.instance
+        .collection('schools')
+        .doc(AppConfig.schoolId)
+        .collection('exams')
+        .doc(_selectedExam)
+        .get();
 
     if (!examDoc.exists) return false;
 
@@ -332,93 +334,140 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
 
   // Publish final results after all subjects are entered
   Future<void> _publishFinalResults() async {
+    if (_selectedExam == null || _isPublishing) return;
     setState(() => _isPublishing = true);
 
     try {
-      final examDoc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exams')
-              .doc(_selectedExam)
-              .get();
+      final firestore = FirebaseFirestore.instance;
+      final school = firestore.collection('schools').doc(AppConfig.schoolId);
+      final examRef = school.collection('exams').doc(_selectedExam);
+      final examSnapshot = await examRef.get();
 
-      final examData = examDoc.data()!;
+      if (!examSnapshot.exists) throw Exception('Exam not found.');
+
+      final examData = examSnapshot.data()!;
       final subjects = List<String>.from(examData['subjects'] ?? []);
-      final examName = examData['examName'] ?? 'Exam';
+      final examName =
+      (examData['examName'] ?? examData['name'] ?? 'Exam').toString();
 
-      // Get all students in the class
-      final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .where('section', isEqualTo: _selectedSection)
-              .get();
+      if (subjects.isEmpty) throw Exception('No subjects found for this exam.');
 
-      // Collect all marks for all students
-      final Map<String, Map<String, dynamic>> allMarks = {};
+      final studentsSnapshot = await school
+          .collection('students')
+          .where('class', isEqualTo: _selectedClass)
+          .get();
 
-      for (var subject in subjects) {
-        final marksSnapshot =
-            await FirebaseFirestore.instance
-                .collection('schools')
-                .doc(AppConfig.schoolId)
-                .collection('exam_results')
-                .where('examId', isEqualTo: _selectedExam)
-                .where('subject', isEqualTo: subject)
-                .get();
+      final matchingStudents = studentsSnapshot.docs.where((doc) {
+        return (doc.data()['section'] ?? '').toString() ==
+            (_selectedSection ?? '');
+      }).toList();
 
-        for (var doc in marksSnapshot.docs) {
+      if (matchingStudents.isEmpty) {
+        throw Exception('No students found for this class and section.');
+      }
+
+      final allMarks = <String, Map<String, dynamic>>{};
+      for (final subject in subjects) {
+        final marksSnapshot = await school
+            .collection('exam_results')
+            .where('examId', isEqualTo: _selectedExam)
+            .where('subject', isEqualTo: subject)
+            .get();
+
+        for (final doc in marksSnapshot.docs) {
           final data = doc.data();
-          final studentId = data['studentId'];
-          if (!allMarks.containsKey(studentId)) {
-            allMarks[studentId] = {};
+          final studentId = data['studentId']?.toString();
+          if (studentId == null ||
+              !matchingStudents.any((student) => student.id == studentId)) {
+            continue;
           }
+          allMarks.putIfAbsent(studentId, () => {});
           allMarks[studentId]![subject] = data;
         }
       }
 
-      // Send final result notifications
-      await _sendFinalResultNotifications(allMarks, examName: examName);
+      final incompleteStudents = <String>[];
+      for (final studentDoc in matchingStudents) {
+        final marks = allMarks[studentDoc.id] ?? {};
+        if (!subjects.every((subject) => marks.containsKey(subject))) {
+          incompleteStudents.add(
+            (studentDoc.data()['name'] ?? studentDoc.id).toString(),
+          );
+        }
+      }
 
-      // Update exam status to published
-      await examDoc.reference.update({
+      if (incompleteStudents.isNotEmpty) {
+        throw Exception(
+          'Marks are incomplete for: ${incompleteStudents.join(', ')}',
+        );
+      }
+
+      Future<void> publishInBatches(
+          QuerySnapshot<Map<String, dynamic>> snapshot,
+          ) async {
+        const batchLimit = 450;
+        for (var start = 0; start < snapshot.docs.length; start += batchLimit) {
+          final end = (start + batchLimit < snapshot.docs.length)
+              ? start + batchLimit
+              : snapshot.docs.length;
+          final batch = firestore.batch();
+          for (final doc in snapshot.docs.sublist(start, end)) {
+            batch.update(doc.reference, {
+              'status': 'published',
+              'publishedAt': FieldValue.serverTimestamp(),
+            });
+          }
+          await batch.commit();
+        }
+      }
+
+      final resultDocs = await school
+          .collection('exam_results')
+          .where('examId', isEqualTo: _selectedExam)
+          .get();
+      await publishInBatches(resultDocs);
+
+      final reportDocs = await school
+          .collection('report_cards')
+          .where('examId', isEqualTo: _selectedExam)
+          .get();
+      await publishInBatches(reportDocs);
+
+      await examRef.update({
         'status': 'published',
         'publishedAt': FieldValue.serverTimestamp(),
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              '✅ Results published successfully! Parents notified.',
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-        Navigator.pop(context, true);
-      }
+      await _sendFinalResultNotifications(allMarks, examName: examName);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Results published successfully! Parents can now view them.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context, true);
     } catch (e) {
+      debugPrint('Error publishing final results: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error publishing results: $e'),
+            content: Text('Unable to publish results: $e'),
             backgroundColor: Colors.red,
           ),
         );
       }
     } finally {
-      setState(() => _isPublishing = false);
+      if (mounted) setState(() => _isPublishing = false);
     }
   }
 
   // Send final result notifications to parents
   Future<void> _sendFinalResultNotifications(
-    Map<String, Map<String, dynamic>> allMarks, {
-    required String examName,
-  }) async {
+      Map<String, Map<String, dynamic>> allMarks, {
+        required String examName,
+      }) async {
     int notificationCount = 0;
 
     for (var entry in allMarks.entries) {
@@ -426,15 +475,15 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
       final subjectMarks = entry.value;
 
       final studentDoc =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .doc(studentId)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .doc(studentId)
+          .get();
 
       final parentUid =
-          studentDoc.data()?['parentUID']; // Capital UID to match Firestore
+      studentDoc.data()?['parentUID']; // Capital UID to match Firestore
       final studentName = studentDoc.data()?['name'] ?? 'Student';
       final rollNo = studentDoc.data()?['rollNo']?.toString() ?? 'N/A';
 
@@ -486,23 +535,29 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
           .doc(AppConfig.schoolId)
           .collection('notifications')
           .add({
-            'studentId': studentId,
-            'title': notificationTitle,
-            'message':
-                "Your child $studentName scored $totalObtained/$totalMax ($percentageFormatted%) in $examName. Grade: $grade",
-            'type': 'result',
-            'isRead': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'deletedFor': [],
-            'additionalData': {
-              'examId': _selectedExam,
-              'examName': examName,
-              'totalObtained': totalObtained,
-              'totalMax': totalMax,
-              'percentage': percentage,
-              'grade': grade,
-            },
-          });
+        'studentId': studentId,
+        'title': notificationTitle,
+        'message':
+        "Your child $studentName scored $totalObtained/$totalMax ($percentageFormatted%) in $examName. Grade: $grade",
+        'type': 'result',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'deletedFor': [],
+        'senderUid': FirebaseAuth.instance.currentUser?.uid,
+        'senderRole': 'teacher',
+        'senderName': FirebaseAuth.instance.currentUser?.displayName ?? 'Teacher',
+        'visibilityDays': _visibilityDays,
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(Duration(days: _visibilityDays))),
+        'isDeleted': false,
+        'additionalData': {
+          'examId': _selectedExam,
+          'examName': examName,
+          'totalObtained': totalObtained,
+          'totalMax': totalMax,
+          'percentage': percentage,
+          'grade': grade,
+        },
+      });
 
       notificationCount++;
       print('✅ Final result notification sent to parent of $studentName');
@@ -514,178 +569,155 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
   Future<void> _saveMarks() async {
     if (_selectedExam == null || _selectedSubject == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select exam and subject first'),
-          backgroundColor: Colors.orange,
-        ),
+        const SnackBar(content: Text('Please select exam and subject first')),
       );
       return;
     }
 
+    if (_isSaving) return;
     setState(() => _isSaving = true);
 
     try {
-      final batch = FirebaseFirestore.instance.batch();
-
-      final examDoc = await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(AppConfig.schoolId)
-          .collection('exams')
-          .doc(_selectedExam)
-          .get();
-
-      if (!examDoc.exists) {
-        throw Exception('Exam not found');
-      }
-
-      final examData = examDoc.data()!;
-      final subjects = List<String>.from(examData['subjects'] ?? []);
-      final maxMarksRaw = examData['maxMarks'] ?? [];
-      final List<int> maxMarks = maxMarksRaw.map<int>((e) => (e as num).toInt()).toList();
-      final subjectIndex = subjects.indexOf(_selectedSubject!);
-      final maxMark = subjectIndex >= 0 && subjectIndex < maxMarks.length
-          ? maxMarks[subjectIndex]
-          : 100;
-
-      String examName = '';
-      for (var exam in _exams) {
-        if (exam['id'] == _selectedExam) {
-          examName = exam['name'];
-          break;
-        }
-      }
-
-      final existingResultsSnapshot = await FirebaseFirestore.instance
-          .collection('schools')
-          .doc(AppConfig.schoolId)
-          .collection('exam_results')
-          .where('examId', isEqualTo: _selectedExam)
-          .where('subject', isEqualTo: _selectedSubject)
-          .get();
-
-      final Map<String, QueryDocumentSnapshot> existingResultsMap = {};
-      for (var doc in existingResultsSnapshot.docs) {
-        final data = doc.data();
-        if (data['studentId'] != null) {
-          existingResultsMap[data['studentId']] = doc;
-        }
-      }
-
-      int savedCount = 0;
-
-      for (var student in _students) {
-        final studentId = student['id'];
-        final marksText = _marksControllers[studentId]?.text.trim() ?? '';
-
-        if (marksText.isEmpty) continue;
-
-        final marksObtained = int.tryParse(marksText);
-        if (marksObtained == null) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Invalid marks for ${student['name']}'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          continue;
-        }
-
-        if (marksObtained < 0 || marksObtained > maxMark) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Marks must be between 0 and $maxMark for ${student['name']}'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          continue;
-        }
-
-        final remarks = _remarksControllers[studentId]?.text.trim() ?? '';
-
-        // =============================================
-        // FIXED LINE 456 - Convert to double explicitly
-        // =============================================
-        final percentage = (marksObtained / maxMark) * 100.0;
-        final grade = _calculateGrade(percentage);
-
-        final resultData = {
-          'examId': _selectedExam,
-          'examName': examName,
-          'studentId': studentId,
-          'studentName': student['name'],
-          'rollNo': student['rollNo'],
-          'className': _selectedClass,
-          'section': _selectedSection,
-          'subject': _selectedSubject,
-          'marksObtained': marksObtained,
-          'maxMarks': maxMark,
-          'percentage': percentage,
-          'grade': grade,
-          'remarks': remarks,
-          'uploadedBy': FirebaseAuth.instance.currentUser!.uid,
-          'uploadedByRole': 'teacher',
-          'uploadedAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-
-        if (existingResultsMap.containsKey(studentId)) {
-          batch.update(existingResultsMap[studentId]!.reference, resultData);
-        } else {
-          final resultRef = FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exam_results')
-              .doc();
-          batch.set(resultRef, resultData);
-        }
-        savedCount++;
-      }
-
-      await batch.commit();
-
       final examRef = FirebaseFirestore.instance
           .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('exams')
           .doc(_selectedExam);
-
       final examSnapshot = await examRef.get();
-      List<String> completedSubjects = List.from(examSnapshot.data()?['completedSubjects'] ?? []);
+      if (!examSnapshot.exists) throw Exception('Exam not found');
 
+      final examData = examSnapshot.data()!;
+      final subjects = List<String>.from(examData['subjects'] ?? const []);
+      final rawMaxMarks = List<dynamic>.from(examData['maxMarks'] ?? const []);
+      final subjectIndex = subjects.indexOf(_selectedSubject!);
+      if (subjectIndex < 0) throw Exception('Selected subject is not in this exam.');
+      final maxMark = subjectIndex < rawMaxMarks.length
+          ? (rawMaxMarks[subjectIndex] as num).toDouble()
+          : 100.0;
+      if (maxMark <= 0) throw Exception('Maximum marks must be greater than zero.');
+
+      final examName = (examData['examName'] ?? examData['name'] ?? 'Exam').toString();
+      final academicYear = (examData['academicYear'] ??
+          examData['academic_year'] ?? examData['year'] ?? '2026-2027')
+          .toString();
+      final teacherUid = FirebaseAuth.instance.currentUser?.uid;
+      if (teacherUid == null) throw Exception('Please sign in again.');
+
+      int savedCount = 0;
+      final invalidStudents = <String>[];
+      for (final student in _students) {
+        final studentId = student['id'].toString();
+        final marksText = _marksControllers[studentId]?.text.trim() ?? '';
+        if (marksText.isEmpty) continue;
+        final marksObtained = double.tryParse(marksText);
+        if (marksObtained == null || marksObtained < 0 || marksObtained > maxMark) {
+          invalidStudents.add(student['name'].toString());
+          continue;
+        }
+
+        final remarks = _remarksControllers[studentId]?.text.trim() ?? '';
+        final studentDoc = await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(AppConfig.schoolId)
+            .collection('students')
+            .doc(studentId)
+            .get();
+        final studentData = studentDoc.data() ?? <String, dynamic>{};
+
+        // Keep the existing exam_results record for the exam/marks screens.
+        final existing = await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(AppConfig.schoolId)
+            .collection('exam_results')
+            .where('examId', isEqualTo: _selectedExam)
+            .where('subject', isEqualTo: _selectedSubject)
+            .where('studentId', isEqualTo: studentId)
+            .limit(1)
+            .get();
+        final resultRef = existing.docs.isNotEmpty
+            ? existing.docs.first.reference
+            : FirebaseFirestore.instance
+            .collection('schools')
+            .doc(AppConfig.schoolId)
+            .collection('exam_results')
+            .doc('${_selectedExam}_${_selectedSubject}_$studentId');
+
+        final percentage = marksObtained / maxMark * 100;
+        final resultData = <String, dynamic>{
+          'examId': _selectedExam,
+          'examName': examName,
+          'academicYear': academicYear,
+          'studentId': studentId,
+          'studentName': student['name'],
+          'rollNo': student['rollNo'],
+          'className': _selectedClass ?? '',
+          'section': _selectedSection ?? '',
+          'subject': _selectedSubject,
+          'marksObtained': marksObtained,
+          'maxMarks': maxMark,
+          'percentage': percentage,
+          'grade': _calculateGrade(percentage),
+          'remarks': remarks,
+          'uploadedBy': teacherUid,
+          'uploadedByRole': 'teacher',
+          'status': 'draft',
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (existing.docs.isEmpty) resultData['uploadedAt'] = FieldValue.serverTimestamp();
+        await resultRef.set(resultData, SetOptions(merge: true));
+
+        // Synchronize the same subject into the unified parent-facing report.
+        await ReportCardSyncService.upsertSubjectMarks(
+          studentId: studentId,
+          studentName: (studentData['name'] ?? student['name'] ?? 'Student').toString(),
+          className: (studentData['class'] ?? _selectedClass ?? '').toString(),
+          section: (studentData['section'] ?? _selectedSection ?? '').toString(),
+          examId: _selectedExam!,
+          examName: examName,
+          academicYear: academicYear,
+          subjectName: _selectedSubject!,
+          maxMarks: maxMark,
+          obtainedMarks: marksObtained,
+          allExamSubjects: subjects,
+          teacherId: teacherUid,
+          remarks: remarks,
+        );
+        savedCount++;
+      }
+
+      final currentExam = await examRef.get();
+      final completedSubjects = List<String>.from(
+          currentExam.data()?['completedSubjects'] ?? const []);
       if (!completedSubjects.contains(_selectedSubject)) {
-        completedSubjects.add(_selectedSubject!);
         await examRef.update({
-          'completedSubjects': completedSubjects,
-          'marksEntered': completedSubjects.length,
+          'completedSubjects': FieldValue.arrayUnion([_selectedSubject]),
+          'marksEntered': completedSubjects.length + 1,
         });
       }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('✅ $savedCount marks saved!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _loadStudents();
-      }
+      if (!mounted) return;
+      final message = invalidStudents.isEmpty
+          ? '$savedCount marks saved and synchronized to Report Cards.'
+          : '$savedCount saved. Invalid marks for: ${invalidStudents.join(', ')}';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: invalidStudents.isEmpty ? Colors.green : Colors.orange,
+        ),
+      );
+      await _loadStudents();
     } catch (e) {
-      debugPrint('Error saving marks: $e');
+      debugPrint('Error saving/synchronizing marks: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Unable to save marks: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
+
   String _getGradeEmoji(String grade) {
     switch (grade) {
       case 'A+':
@@ -734,114 +766,146 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
         ],
       ),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildClassSelector(),
-                    const SizedBox(height: 16),
-                    if (_selectedClass != null) _buildSectionSelector(),
-                    const SizedBox(height: 16),
-                    if (_selectedSection != null) _buildExamSelector(),
-                    const SizedBox(height: 16),
-                    if (_selectedExam != null) _buildSubjectSelector(),
-                    const SizedBox(height: 24),
-                    if (_selectedSubject != null &&
-                        _students.isNotEmpty &&
-                        !_isLoadingStudents)
-                      _buildMarksTable(),
-                    if (_isLoadingStudents)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                    const SizedBox(height: 24),
-                    if (_selectedSubject != null &&
-                        _students.isNotEmpty &&
-                        !_isLoadingStudents)
-                      _buildSaveButton(),
-                    // Publish Final Results Button (appears when all subjects completed)
-                    if (_selectedExam != null && !_isLoadingStudents)
-                      FutureBuilder<bool>(
-                        future: _areAllSubjectsCompleted(),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const SizedBox();
-                          }
-                          final allCompleted = snapshot.data == true;
-                          if (allCompleted) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 16),
-                              child: SizedBox(
-                                width: double.infinity,
-                                height: 50,
-                                child: ElevatedButton.icon(
-                                  onPressed:
-                                      _isPublishing
-                                          ? null
-                                          : _publishFinalResults,
-                                  icon:
-                                      _isPublishing
-                                          ? const SizedBox(
-                                            height: 20,
-                                            width: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
-                                            ),
-                                          )
-                                          : const Icon(Icons.send),
-                                  label: Text(
-                                    _isPublishing
-                                        ? "Publishing..."
-                                        : "📢 Publish Final Results",
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.deepPurple,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          return const SizedBox();
-                        },
-                      ),
-                    if (_selectedSubject != null &&
-                        _students.isEmpty &&
-                        !_isLoading &&
-                        !_isLoadingStudents)
-                      Container(
-                        padding: const EdgeInsets.all(32),
-                        decoration: _cardDecoration(),
-                        child: const Center(
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.people_outline,
-                                size: 48,
-                                color: Colors.grey,
-                              ),
-                              SizedBox(height: 12),
-                              Text('No students found in this class/section'),
-                            ],
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildClassSelector(),
+            const SizedBox(height: 16),
+            if (_selectedClass != null) _buildSectionSelector(),
+            const SizedBox(height: 16),
+            if (_selectedSection != null) _buildExamSelector(),
+            const SizedBox(height: 16),
+            if (_selectedExam != null) _buildSubjectSelector(),
+            const SizedBox(height: 24),
+            if (_selectedSubject != null &&
+                _students.isNotEmpty &&
+                !_isLoadingStudents)
+              _buildMarksTable(),
+            if (_isLoadingStudents)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            const SizedBox(height: 24),
+            if (_selectedSubject != null &&
+                _students.isNotEmpty &&
+                !_isLoadingStudents)
+              _buildSaveButton(),
+            if (_selectedExam != null && !_isLoadingStudents)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Result notification visibility',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        DropdownButtonFormField<int>(
+                          value: _visibilityDays,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.visibility_outlined),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 7, child: Text('7 Days')),
+                            DropdownMenuItem(value: 15, child: Text('15 Days')),
+                            DropdownMenuItem(value: 30, child: Text('30 Days')),
+                          ],
+                          onChanged: _isPublishing ? null : (value) {
+                            if (value != null) setState(() => _visibilityDays = value);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            // Publish Final Results Button (appears when all subjects completed)
+            if (_selectedExam != null && !_isLoadingStudents)
+              FutureBuilder<bool>(
+                future: _areAllSubjectsCompleted(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const SizedBox();
+                  }
+                  final allCompleted = snapshot.data == true;
+                  if (allCompleted) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton.icon(
+                          onPressed:
+                          _isPublishing
+                              ? null
+                              : _publishFinalResults,
+                          icon:
+                          _isPublishing
+                              ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                              : const Icon(Icons.send),
+                          label: Text(
+                            _isPublishing
+                                ? "Publishing..."
+                                : "📢 Publish Final Results",
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.deepPurple,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
-                  ],
+                    );
+                  }
+                  return const SizedBox();
+                },
+              ),
+            if (_selectedSubject != null &&
+                _students.isEmpty &&
+                !_isLoading &&
+                !_isLoadingStudents)
+              Container(
+                padding: const EdgeInsets.all(32),
+                decoration: _cardDecoration(),
+                child: const Center(
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.people_outline,
+                        size: 48,
+                        color: Colors.grey,
+                      ),
+                      SizedBox(height: 12),
+                      Text('No students found in this class/section'),
+                    ],
+                  ),
                 ),
               ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -888,12 +952,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             items:
-                _availableClasses.map<DropdownMenuItem<String>>((className) {
-                  return DropdownMenuItem<String>(
-                    value: className,
-                    child: Text(className),
-                  );
-                }).toList(),
+            _availableClasses.map<DropdownMenuItem<String>>((className) {
+              return DropdownMenuItem<String>(
+                value: className,
+                child: Text(className),
+              );
+            }).toList(),
             onChanged: (value) {
               setState(() {
                 _selectedClass = value;
@@ -920,12 +984,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
   Widget _buildSectionSelector() {
     return FutureBuilder<QuerySnapshot>(
       future:
-          FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .where('class', isEqualTo: _selectedClass)
-              .get(),
+      FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .where('class', isEqualTo: _selectedClass)
+          .get(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
@@ -936,12 +1000,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
         }
 
         final sections =
-            snapshot.data!.docs
-                .map((doc) => doc['section'] as String)
-                .where((section) => section != null && section.isNotEmpty)
-                .toSet()
-                .toList()
-              ..sort();
+        snapshot.data!.docs
+            .map((doc) => doc['section'] as String)
+            .where((section) => section != null && section.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
 
         if (sections.isEmpty) {
           return Container(
@@ -976,12 +1040,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
                   ),
                 ),
                 items:
-                    sections.map<DropdownMenuItem<String>>((section) {
-                      return DropdownMenuItem<String>(
-                        value: section,
-                        child: Text('Section $section'),
-                      );
-                    }).toList(),
+                sections.map<DropdownMenuItem<String>>((section) {
+                  return DropdownMenuItem<String>(
+                    value: section,
+                    child: Text('Section $section'),
+                  );
+                }).toList(),
                 onChanged: (value) {
                   setState(() {
                     _selectedSection = value;
@@ -1037,12 +1101,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             items:
-                _exams.map<DropdownMenuItem<String>>((exam) {
-                  return DropdownMenuItem<String>(
-                    value: exam['id'] as String,
-                    child: Text('${exam['name']} (${exam['type']})'),
-                  );
-                }).toList(),
+            _exams.map<DropdownMenuItem<String>>((exam) {
+              return DropdownMenuItem<String>(
+                value: exam['id'] as String,
+                child: Text('${exam['name']} (${exam['type']})'),
+              );
+            }).toList(),
             onChanged: (value) {
               setState(() {
                 _selectedExam = value;
@@ -1099,12 +1163,12 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             items:
-                subjects.map<DropdownMenuItem<String>>((subject) {
-                  return DropdownMenuItem<String>(
-                    value: subject,
-                    child: Text(subject),
-                  );
-                }).toList(),
+            subjects.map<DropdownMenuItem<String>>((subject) {
+              return DropdownMenuItem<String>(
+                value: subject,
+                child: Text(subject),
+              );
+            }).toList(),
             onChanged: (value) {
               setState(() {
                 _selectedSubject = value;
@@ -1326,19 +1390,19 @@ class _TeacherUploadMarksPageState extends State<TeacherUploadMarksPage> {
           ),
         ),
         child:
-            _isSaving
-                ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-                : const Text(
-                  'Save Marks',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+        _isSaving
+            ? const SizedBox(
+          height: 20,
+          width: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+          ),
+        )
+            : const Text(
+          'Save Marks',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }

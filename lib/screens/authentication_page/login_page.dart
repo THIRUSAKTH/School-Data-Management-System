@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -25,9 +26,16 @@ class _LoginPageState extends State<LoginPage> {
   bool hidePassword = true;
   bool isLoading = false;
 
-  // Default admin credentials (only for Admin role)
+  // Development-only default admin credentials.
+  // Replace this provisioning method before production.
   final String defaultAdminEmail = "admin@school.com";
   final String defaultAdminPassword = "Admin@123";
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureDefaultAdminExists();
+  }
 
   @override
   void dispose() {
@@ -39,7 +47,7 @@ class _LoginPageState extends State<LoginPage> {
   Color get roleColor {
     switch (widget.role) {
       case "Admin":
-        return Color(0xFF0F9B8E);
+        return const Color(0xFF0F9B8E);
       case "Teacher":
         return Colors.green;
       case "Parent":
@@ -62,17 +70,24 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // Ensure default admin account exists (only for Admin)
+  void _goBack() {
+    if (!mounted || isLoading) return;
+
+    Navigator.of(context).pop();
+  }
+
   Future<void> _ensureDefaultAdminExists() async {
     if (widget.role != "Admin") return;
 
     try {
+      final credential =
       await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: defaultAdminEmail,
         password: defaultAdminPassword,
       );
 
-      final user = FirebaseAuth.instance.currentUser!;
+      final user = credential.user;
+      if (user == null) return;
 
       await FirebaseFirestore.instance
           .collection('schools')
@@ -86,10 +101,12 @@ class _LoginPageState extends State<LoginPage> {
         'role': 'admin',
         'createdAt': FieldValue.serverTimestamp(),
       });
-
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
+      if (e.code != 'email-already-in-use') {
+        debugPrint('Default admin creation error: ${e.message}');
       }
+    } catch (e) {
+      debugPrint('Default admin setup error: $e');
     }
   }
 
@@ -104,249 +121,277 @@ class _LoginPageState extends State<LoginPage> {
         content: Text("Default credentials filled. Click Sign In."),
         backgroundColor: Colors.blue,
         behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
       ),
     );
   }
 
   @override
-  void initState() {
-    super.initState();
-    _ensureDefaultAdminExists();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: roleColor,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Back button returns to the role-selection screen.
-            Positioned(
-              top: 4,
-              left: 4,
-              child: Material(
-                color: Colors.white.withValues(alpha: 0.18),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Back to role selection',
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    color: Colors.white,
+    return PopScope(
+      canPop: true,
+      child: Scaffold(
+        backgroundColor: roleColor,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Positioned(
+                top: 4,
+                left: 4,
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Back to role selection',
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                    ),
+                    onPressed: isLoading ? null : _goBack,
                   ),
-                  onPressed: () {
-                    Navigator.of(context).maybePop();
-                  },
                 ),
               ),
-            ),
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
+
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          roleIcon,
+                          size: 50,
+                          color: Colors.white,
+                        ),
                       ),
-                      child: Icon(roleIcon, size: 50, color: Colors.white),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      "${widget.role} Login",
-                      style: const TextStyle(
-                        fontSize: 24,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+
+                      const SizedBox(height: 20),
+
+                      Text(
+                        "${widget.role} Login",
+                        style: const TextStyle(
+                          fontSize: 24,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      widget.role == "Admin"
-                          ? "Enter your credentials or use default admin account"
-                          : "Login with credentials provided by admin",
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85),
+
+                      const SizedBox(height: 10),
+
+                      Text(
+                        widget.role == "Admin"
+                            ? "Enter your credentials or use default admin account"
+                            : "Login with credentials provided by admin",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 30),
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          // Default Credentials Info Card - ONLY FOR ADMIN
-                          if (widget.role == "Admin")
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              margin: const EdgeInsets.only(bottom: 16),
-                              decoration: BoxDecoration(
-                                color: Colors.deepPurple.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.deepPurple.shade200),
+
+                      const SizedBox(height: 30),
+
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            if (widget.role == "Admin")
+                              _buildAdminCredentialsCard(),
+
+                            _buildTextField(
+                              emailController,
+                              "Email Address",
+                              Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            _buildTextField(
+                              passwordController,
+                              "Password",
+                              Icons.lock_outline,
+                              isPassword: true,
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            if (widget.role == "Admin")
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: isLoading
+                                      ? null
+                                      : _fillDefaultCredentials,
+                                  icon: const Icon(Icons.edit, size: 18),
+                                  label: const Text(
+                                    "Use Default Credentials",
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor:
+                                    const Color(0xFF0F9B8E),
+                                    side: const BorderSide(
+                                      color: Color(0xFF0F9B8E),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                children: [
-                                  const Row(
-                                    children: [
-                                      Icon(Icons.info_outline, size: 18),
-                                      SizedBox(width: 8),
-                                      Text(
-                                        "Default Admin Credentials",
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.email, size: 16, color: Color(0xFF0F9B8E)),
-                                            const SizedBox(width: 8),
-                                            const Text("Email:", style: TextStyle(fontWeight: FontWeight.w500)),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              defaultAdminEmail,
-                                              style: const TextStyle(
-                                                color: Color(0xFF0F9B8E),
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.lock, size: 16, color: Color(0xFF0F9B8E)),
-                                            const SizedBox(width: 8),
-                                            const Text("Password:", style: TextStyle(fontWeight: FontWeight.w500)),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              defaultAdminPassword,
-                                              style: const TextStyle(
-                                                color: Color(0xFF0F9B8E),
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+
+                            const SizedBox(height: 8),
+
+                            SizedBox(
+                              width: double.infinity,
+                              child: TextButton(
+                                onPressed:
+                                isLoading ? null : _forgotPassword,
+                                child: const Text("Forgot Password?"),
                               ),
                             ),
 
-                          _buildTextField(
-                            emailController,
-                            "Email Address",
-                            Icons.email_outlined,
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildTextField(
-                            passwordController,
-                            "Password",
-                            Icons.lock_outline,
-                            isPassword: true,
-                          ),
-                          const SizedBox(height: 10),
+                            const SizedBox(height: 15),
 
-                          // Fill Default Credentials Button - ONLY FOR ADMIN
-                          if (widget.role == "Admin")
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: isLoading ? null : _fillDefaultCredentials,
-                                icon: const Icon(Icons.edit, size: 18),
-                                label: const Text("Use Default Credentials"),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Color(0xFF0F9B8E),
-                                  side: const BorderSide(color: Color(0xFF0F9B8E)),
+                              height: 50,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: roleColor,
+                                  foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                              ),
-                            ),
-
-                          const SizedBox(height: 8),
-
-                          SizedBox(
-                            width: double.infinity,
-                            child: TextButton(
-                              onPressed: _forgotPassword,
-                              child: const Text("Forgot Password?"),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-
-                          // Sign In Button
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: roleColor,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              onPressed: isLoading ? null : _loginUser,
-                              child: isLoading
-                                  ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                                  : const Text(
-                                "Sign In",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                                onPressed: isLoading ? null : _loginUser,
+                                child: isLoading
+                                    ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                    : const Text(
+                                  "Sign In",
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAdminCredentialsCard() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.deepPurple.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.deepPurple.shade200),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.info_outline, size: 18),
+              SizedBox(width: 8),
+              Text(
+                "Default Admin Credentials",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.email,
+                      size: 16,
+                      color: Color(0xFF0F9B8E),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text("Email:"),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        defaultAdminEmail,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF0F9B8E),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.lock,
+                      size: 16,
+                      color: Color(0xFF0F9B8E),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text("Password:"),
+                    const SizedBox(width: 8),
+                    Text(
+                      defaultAdminPassword,
+                      style: const TextStyle(
+                        color: Color(0xFF0F9B8E),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -397,19 +442,25 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _forgotPassword() async {
     final email = emailController.text.trim();
+
     if (email.isEmpty) {
       _showError("Please enter your email first");
       return;
     }
+
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       _showSuccess("Password reset link sent to your email");
+    } on FirebaseAuthException catch (e) {
+      _showError(e.message ?? "Failed to send reset email");
     } catch (e) {
-      _showError("Failed to send reset email");
+      _showError("Failed to send reset email: $e");
     }
   }
 
   Future<void> _loginUser() async {
+    if (isLoading) return;
+
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
@@ -417,6 +468,7 @@ class _LoginPageState extends State<LoginPage> {
       _showError("Please enter email");
       return;
     }
+
     if (password.isEmpty) {
       _showError("Please enter password");
       return;
@@ -425,17 +477,21 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = true);
 
     try {
-      final userCredential = await FirebaseAuth.instance
-          .signInWithEmailAndPassword(email: email, password: password);
+      final userCredential =
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
       final user = userCredential.user;
+
       if (user == null) {
-        _showError("Login failed");
-        return;
+        throw Exception("Login failed");
       }
 
       final uid = user.uid;
       final roleCollection = "${widget.role.toLowerCase()}s";
+
       final roleRef = FirebaseFirestore.instance
           .collection('schools')
           .doc(AppConfig.schoolId)
@@ -446,12 +502,14 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!roleDoc.exists) {
         await FirebaseAuth.instance.signOut();
-        _showError("No ${widget.role} account found. Please contact admin.");
+        _showError(
+          "No ${widget.role} account found. Please contact admin.",
+        );
         return;
       }
 
       final data = roleDoc.data()!;
-      bool firstLogin = data['firstLogin'] == true;
+      final bool firstLogin = data['firstLogin'] == true;
 
       await FirebaseFirestore.instance
           .collection('schools')
@@ -464,11 +522,16 @@ class _LoginPageState extends State<LoginPage> {
         'lastLogin': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      await FCMService.initialize();
+      try {
+        await FCMService.initialize();
+      } catch (e) {
+        debugPrint("FCM initialization error: $e");
+      }
+
+      if (!mounted) return;
 
       if (widget.role == "Admin") {
         if (firstLogin) {
-          if (!mounted) return;
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -481,11 +544,13 @@ class _LoginPageState extends State<LoginPage> {
           );
           return;
         }
-        if (!mounted) return;
+
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => AdminDashboard(schoolId: AppConfig.schoolId),
+            builder: (_) => AdminDashboard(
+              schoolId: AppConfig.schoolId,
+            ),
           ),
         );
         return;
@@ -493,7 +558,6 @@ class _LoginPageState extends State<LoginPage> {
 
       if (widget.role == "Teacher") {
         if (firstLogin) {
-          if (!mounted) return;
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -506,17 +570,18 @@ class _LoginPageState extends State<LoginPage> {
           );
           return;
         }
-        if (!mounted) return;
+
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const TeacherHome()),
+          MaterialPageRoute(
+            builder: (_) => const TeacherHome(),
+          ),
         );
         return;
       }
 
       if (widget.role == "Parent") {
         if (firstLogin) {
-          if (!mounted) return;
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -542,24 +607,30 @@ class _LoginPageState extends State<LoginPage> {
         if (childrenSnapshot.docs.length > 1) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const SelectChildPage()),
+            MaterialPageRoute(
+              builder: (_) => const SelectChildPage(),
+            ),
           );
         } else {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const ParentDashboard()),
+            MaterialPageRoute(
+              builder: (_) => const ParentDashboard(),
+            ),
           );
         }
         return;
       }
     } on FirebaseAuthException catch (e) {
       String message;
+
       switch (e.code) {
         case 'user-not-found':
           message = "No user found with this email";
           break;
         case 'wrong-password':
-          message = "Incorrect password";
+        case 'invalid-credential':
+          message = "Invalid email or password";
           break;
         case 'invalid-email':
           message = "Invalid email address";
@@ -573,6 +644,7 @@ class _LoginPageState extends State<LoginPage> {
         default:
           message = e.message ?? "Login failed";
       }
+
       _showError(message);
     } catch (e) {
       _showError("Something went wrong: $e");
@@ -584,6 +656,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showError(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -594,6 +668,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showSuccess(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),

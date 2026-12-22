@@ -6,6 +6,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 
 import 'package:schoolprojectjan/app_config.dart';
+import 'package:schoolprojectjan/screens/sent_dashboard_updates_page.dart';
 import 'package:schoolprojectjan/firebase_options.dart';
 
 import 'package:schoolprojectjan/screens/admin/admin_academic_year_page.dart';
@@ -24,9 +25,11 @@ import 'package:schoolprojectjan/screens/admin/class_management_page.dart';
 import 'package:schoolprojectjan/screens/admin/create_class_page.dart';
 import 'package:schoolprojectjan/screens/admin/student_management_page.dart';
 import 'package:schoolprojectjan/screens/admin/admin_add_student_page.dart';
+import 'package:schoolprojectjan/screens/admin/admin_add_teacher_page.dart';
 import 'package:schoolprojectjan/screens/admin/teacher_management_page.dart';
+import 'package:schoolprojectjan/screens/admin/teacher_list_page.dart';
+import 'package:schoolprojectjan/screens/admin/subject_management_page.dart';
 import 'package:schoolprojectjan/screens/admin/admin_leave_management.dart';
-
 
 // ============================================================
 // MAIN
@@ -35,13 +38,10 @@ import 'package:schoolprojectjan/screens/admin/admin_leave_management.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(const SmartSchoolApp());
 }
-
 
 // ============================================================
 // SMART SCHOOL APP
@@ -60,13 +60,10 @@ class SmartSchoolApp extends StatelessWidget {
         colorSchemeSeed: Colors.blue,
         scaffoldBackgroundColor: const Color(0xFFF5F7FB),
       ),
-      home: AdminDashboard(
-        schoolId: AppConfig.schoolId,
-      ),
+      home: AdminDashboard(schoolId: AppConfig.schoolId),
     );
   }
 }
-
 
 // ============================================================
 // ADMIN DASHBOARD
@@ -75,18 +72,13 @@ class SmartSchoolApp extends StatelessWidget {
 class AdminDashboard extends StatefulWidget {
   final String schoolId;
 
-  const AdminDashboard({
-    super.key,
-    required this.schoolId,
-  });
+  const AdminDashboard({super.key, required this.schoolId});
 
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
 
-
 class _AdminDashboardState extends State<AdminDashboard> {
-
   String _selectedPeriod = 'week';
 
   Map<String, dynamic> _cachedChartData = {};
@@ -145,7 +137,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     super.dispose();
   }
 
-
   @override
   void initState() {
     super.initState();
@@ -153,13 +144,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _fetchChartData();
   }
 
-
   // ============================================================
   // FIREBASE DATA
   // ============================================================
 
   Future<void> _fetchChartData() async {
-
     if (DateTime.now().difference(_lastFetchTime).inMinutes < 5 &&
         _cachedChartData.isNotEmpty) {
       return;
@@ -168,11 +157,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _lastFetchTime = DateTime.now();
 
     try {
-
       final attendanceSnapshot =
-      await FirebaseFirestore.instance
-          .collectionGroup('records')
-          .get();
+      await FirebaseFirestore.instance.collectionGroup('records').get();
 
       final feeSnapshot =
       await FirebaseFirestore.instance
@@ -181,15 +167,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
           .collection('student_fees')
           .get();
 
-
       Map<String, int> dailyAttendance = {};
 
       int totalPresent = 0;
       int totalAbsent = 0;
 
-
       for (var doc in attendanceSnapshot.docs) {
-
         final data = doc.data();
 
         final parentDoc = doc.reference.parent.parent;
@@ -199,66 +182,47 @@ class _AdminDashboardState extends State<AdminDashboard> {
         final status = data['status']?.toString();
 
         if (date.isNotEmpty) {
-
           if (status == 'Present') {
-
             totalPresent++;
 
-            dailyAttendance[date] =
-                (dailyAttendance[date] ?? 0) + 1;
-
+            dailyAttendance[date] = (dailyAttendance[date] ?? 0) + 1;
           } else if (status == 'Absent') {
-
             totalAbsent++;
           }
         }
       }
-
 
       double totalCollected = 0;
       double totalPending = 0;
 
       Map<String, double> monthlyFee = {};
 
-
       for (var doc in feeSnapshot.docs) {
-
         final data = doc.data();
 
-        final amount =
-            (data['amount'] as num?)?.toDouble() ?? 0;
+        final amount = (data['amount'] as num?)?.toDouble() ?? 0;
 
         final status = data['status']?.toString();
 
         final dueDate = data['dueDate'] as Timestamp?;
 
-
         if (dueDate != null) {
-
-          final month = DateFormat('yyyy-MM')
-              .format(dueDate.toDate());
+          final month = DateFormat('yyyy-MM').format(dueDate.toDate());
 
           if (status == 'paid') {
-
             totalCollected += amount;
 
-            monthlyFee[month] =
-                (monthlyFee[month] ?? 0) + amount;
-
+            monthlyFee[month] = (monthlyFee[month] ?? 0) + amount;
           } else {
-
             totalPending += amount;
           }
         }
       }
 
-
       if (!mounted) return;
 
       setState(() {
-
         _cachedChartData = {
-
           'totalPresent': totalPresent,
 
           'totalAbsent': totalAbsent,
@@ -273,35 +237,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
           'attendanceRate':
           totalPresent + totalAbsent > 0
-              ? (totalPresent /
-              (totalPresent + totalAbsent)) *
-              100
+              ? (totalPresent / (totalPresent + totalAbsent)) * 100
               : 0,
         };
       });
-
     } catch (e) {
-
       debugPrint('Chart data error: $e');
     }
   }
-
 
   // ============================================================
   // LOGOUT
   // ============================================================
 
   Future<void> _logout(BuildContext context) async {
-
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder:
+          (context) => AlertDialog(
         title: const Text('Logout'),
-        content: const Text(
-          'Are you sure you want to logout?',
-        ),
+        content: const Text('Are you sure you want to logout?'),
         actions: [
-
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
@@ -326,12 +282,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => LoginPage(role: 'admin'),
-      ),
+      MaterialPageRoute(builder: (_) => LoginPage(role: 'admin')),
     );
   }
-
 
   // ============================================================
   // MAIN BUILD
@@ -339,20 +292,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
-
     final screenWidth = MediaQuery.of(context).size.width;
 
     final isWeb = screenWidth >= 900;
 
-    final isTablet =
-        screenWidth >= 600 && screenWidth < 900;
+    final isTablet = screenWidth >= 600 && screenWidth < 900;
 
-    final horizontalPadding =
-    isWeb ? 32.0 : (isTablet ? 24.0 : 16.0);
-
+    final horizontalPadding = isWeb ? 32.0 : (isTablet ? 24.0 : 16.0);
 
     return Scaffold(
-
       backgroundColor: const Color(0xFFF5F7FB),
 
       drawer: _buildDrawer(context),
@@ -360,13 +308,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
       appBar: _buildAppBar(),
 
       body: RefreshIndicator(
-
         onRefresh: () async {
           await _fetchChartData();
         },
 
         child: SingleChildScrollView(
-
           controller: _dashboardScrollController,
           physics: const AlwaysScrollableScrollPhysics(),
 
@@ -376,19 +322,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
 
           child: Center(
-
             child: ConstrainedBox(
-
               constraints: BoxConstraints(
                 maxWidth: isWeb ? 1400 : double.infinity,
               ),
 
               child: Column(
-
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
-
                   _buildWelcomeHeader(),
                   const SizedBox(height: 22),
                   _buildSectionHeading(
@@ -402,13 +344,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     builder: (context, cardConstraints) {
                       // Keep all four statistics in one row. The cards and
                       // their contents scale down on narrow screens.
-                      final columns = cardConstraints.maxWidth >= 1100
+                      final columns =
+                      cardConstraints.maxWidth >= 1100
                           ? 4
                           : cardConstraints.maxWidth >= 600
                           ? 2
                           : 2;
-                      final availableWidth = cardConstraints.maxWidth -
-                          (columns - 1) * 12;
+                      final availableWidth =
+                          cardConstraints.maxWidth - (columns - 1) * 12;
                       final cardWidth = availableWidth / columns;
 
                       return GridView.count(
@@ -420,7 +363,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         // Fixed visual height keeps the four overview cards compact.
                         childAspectRatio: cardWidth / 96,
                         children: [
-
                           _buildLiveCard(
                             'Students',
                             Icons.people,
@@ -451,8 +393,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             Colors.green,
                             null,
                             customValue:
-                            (_cachedChartData['totalCollected']
-                            as num?)
+                            (_cachedChartData['totalCollected'] as num?)
                                 ?.toInt() ??
                                 0,
                             isCurrency: true,
@@ -465,8 +406,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             Colors.orange,
                             null,
                             customValue:
-                            (_cachedChartData['attendanceRate']
-                            as num?)
+                            (_cachedChartData['attendanceRate'] as num?)
                                 ?.toInt() ??
                                 0,
                             suffix: '%',
@@ -477,16 +417,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     },
                   ),
 
-
                   const SizedBox(height: 24),
 
+                  _buildSentUpdatesShortcut(),
+                  const SizedBox(height: 18),
 
                   // GROUPED FEATURES
-
                   _buildFeatureGroups(),
 
                   const SizedBox(height: 20),
-
 
                   const SizedBox(height: 80),
                 ],
@@ -498,10 +437,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   Widget _buildWelcomeHeader() {
     final now = DateTime.now();
-    final greeting = now.hour < 12
+    final greeting =
+    now.hour < 12
         ? 'Good morning'
         : now.hour < 17
         ? 'Good afternoon'
@@ -540,11 +479,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
                 ),
                 child: const Text(
                   'ADMINISTRATOR WORKSPACE',
@@ -578,7 +522,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(Icons.calendar_today_rounded, color: Colors.white70, size: 14),
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    color: Colors.white70,
+                    size: 14,
+                  ),
                   const SizedBox(width: 7),
                   Text(
                     DateFormat('EEEE, d MMMM yyyy').format(now),
@@ -624,7 +572,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
   // ============================================================
 
   PreferredSizeWidget _buildAppBar() {
-
     return AppBar(
       toolbarHeight: 72,
       backgroundColor: Colors.white,
@@ -635,28 +582,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
       shadowColor: const Color(0xFF17213B).withValues(alpha: 0.08),
 
       title: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
+        stream:
+        FirebaseFirestore.instance
             .collection('schools')
             .doc(widget.schoolId)
             .snapshots(),
 
         builder: (context, snapshot) {
-
           String schoolName = 'Smart School';
 
           if (snapshot.hasData && snapshot.data!.exists) {
+            final data = snapshot.data!.data() as Map<String, dynamic>?;
 
-            final data =
-            snapshot.data!.data() as Map<String, dynamic>?;
-
-            schoolName =
-                data?['schoolName']?.toString() ??
-                    'Smart School';
+            schoolName = data?['schoolName']?.toString() ?? 'Smart School';
           }
 
           return Row(
             children: [
-
               Container(
                 width: 40,
                 height: 40,
@@ -666,7 +608,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.school_rounded, color: Colors.white, size: 23),
+                child: const Icon(
+                  Icons.school_rounded,
+                  color: Colors.white,
+                  size: 23,
+                ),
               ),
 
               const SizedBox(width: 10),
@@ -707,14 +653,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             }
           },
           itemBuilder: (context) {
-            const years = [
-              '2026-2027',
-              '2025-2026',
-              '2024-2025',
-              '2023-2024',
-              '2022-2023',
-              '2021-2022',
-            ];
+            const years = ['2026-2027', '2025-2026'];
 
             return years.map((year) {
               final isSelected = year == _selectedAcademicYear;
@@ -726,7 +665,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     Icon(
                       Icons.calendar_month_rounded,
                       size: 18,
-                      color: isSelected
+                      color:
+                      isSelected
                           ? const Color(0xFF245DB5)
                           : Colors.blueGrey.shade400,
                     ),
@@ -735,7 +675,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       child: Text(
                         year,
                         style: TextStyle(
-                          color: isSelected
+                          color:
+                          isSelected
                               ? const Color(0xFF174EA6)
                               : const Color(0xFF26324B),
                           fontSize: 13,
@@ -762,10 +703,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             decoration: BoxDecoration(
               color: const Color(0xFFF1F5FD),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: const Color(0xFFD9E5F8),
-                width: 1,
-              ),
+              border: Border.all(color: const Color(0xFFD9E5F8), width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -818,16 +756,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     minHeight: 42,
                   ),
                   padding: EdgeInsets.symmetric(
-                    horizontal: MediaQuery.of(context).size.width >= 500
-                        ? 12
-                        : 10,
+                    horizontal:
+                    MediaQuery.of(context).size.width >= 500 ? 12 : 10,
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: const Color(0xFFE4DDFB),
-                    ),
+                    border: Border.all(color: const Color(0xFFE4DDFB)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -859,11 +794,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // PENDING LEAVE BANNER
   // ============================================================
-
 
   // ============================================================
   // STATISTICS CARD
@@ -879,18 +812,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
         String suffix = '',
         VoidCallback? onTap,
       }) {
-
     if (stream != null) {
-
       return StreamBuilder<QuerySnapshot>(
         stream: stream,
 
         builder: (context, snapshot) {
-
-          final count =
-          snapshot.hasData
-              ? snapshot.data!.docs.length
-              : 0;
+          final count = snapshot.hasData ? snapshot.data!.docs.length : 0;
 
           return _StatCard(
             title: title,
@@ -903,8 +830,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       );
     }
 
-    String displayValue =
-        customValue?.toString() ?? '0';
+    String displayValue = customValue?.toString() ?? '0';
 
     if (isCurrency) {
       displayValue = '₹$displayValue';
@@ -923,37 +849,43 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // FEATURE GROUPS
   // ============================================================
 
-  Widget _buildFeatureGroups() {
+  Widget _buildSentUpdatesShortcut() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.outbox_outlined)),
+        title: const Text('Sent Updates', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: const Text('Review notices and updates sent by Admin'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const SentDashboardUpdatesPage())),
+      ),
+    );
+  }
 
+  Widget _buildFeatureGroups() {
     return Column(
       children: [
-
         // STUDENTS
-
         _buildFeatureSection(
           key: _studentsSectionKey,
           title: 'Students Management',
-          subtitle:
-          'All student-related operations in one place',
+          subtitle: 'All student-related operations in one place',
           icon: Icons.people_alt_rounded,
           color: Colors.blue,
 
           features: [
-
             _FeatureItem(
               'Student Management',
               Icons.people,
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => StudentManagementPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder:
+                      (_) => StudentManagementPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -964,10 +896,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      SelectClassForAttendancePage(
-                        schoolId: widget.schoolId,
-                      ),
+                  builder:
+                      (_) => SelectClassForAttendancePage(
+                    schoolId: widget.schoolId,
+                  ),
                 ),
               ),
             ),
@@ -978,10 +910,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      AdminAttendanceOverviewPage(
-                        schoolId: widget.schoolId,
-                      ),
+                  builder:
+                      (_) => AdminAttendanceOverviewPage(
+                    schoolId: widget.schoolId,
+                  ),
                 ),
               ),
             ),
@@ -992,14 +924,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminFeeUploadPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => AdminFeeUploadPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
           ],
-          featuresExpanded: _expandedFeatureSections.contains('Students Management'),
+          featuresExpanded: _expandedFeatureSections.contains(
+            'Students Management',
+          ),
           onFeaturesToggle: () => _toggleFeatureSection('Students Management'),
           isExpanded: _showAttendanceChart,
           onExpandToggle: () {
@@ -1025,31 +957,36 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         ),
 
-
         const SizedBox(height: 18),
 
-
         // TEACHERS AND STAFF
-
         _buildFeatureSection(
           key: _teachersSectionKey,
           title: 'Teachers & Staff Management',
-          subtitle:
-          'All teacher and staff operations in one place',
+          subtitle: 'All teacher and staff operations in one place',
           icon: Icons.school_rounded,
           color: Colors.deepPurple,
 
           features: [
-
             _FeatureItem(
               'Teacher Management',
               Icons.groups,
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => TeacherManagementPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder:
+                      (_) => TeacherManagementPage(schoolId: widget.schoolId),
+                ),
+              ),
+            ),
+
+            _FeatureItem(
+              'Subject Management',
+              Icons.menu_book_rounded,
+                  () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SubjectManagementPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1060,9 +997,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminCreateTimetablePage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder:
+                      (_) =>
+                      AdminCreateTimetablePage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1072,10 +1009,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               Icons.event_available,
                   () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                  const AdminLeaveManagement(),
-                ),
+                MaterialPageRoute(builder: (_) => const AdminLeaveManagement()),
               ),
             ),
 
@@ -1085,42 +1019,38 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      AdminAttendanceOverviewPage(
-                        schoolId: widget.schoolId,
-                      ),
+                  builder:
+                      (_) => AdminAttendanceOverviewPage(
+                    schoolId: widget.schoolId,
+                  ),
                 ),
               ),
             ),
           ],
-          featuresExpanded: _expandedFeatureSections.contains('Teachers & Staff Management'),
-          onFeaturesToggle: () => _toggleFeatureSection('Teachers & Staff Management'),
+          featuresExpanded: _expandedFeatureSections.contains(
+            'Teachers & Staff Management',
+          ),
+          onFeaturesToggle:
+              () => _toggleFeatureSection('Teachers & Staff Management'),
         ),
-
 
         const SizedBox(height: 18),
 
-
         // ACADEMICS
-
         _buildFeatureSection(
           title: 'Academics',
-          subtitle:
-          'Academic and examination operations',
+          subtitle: 'Academic and examination operations',
           icon: Icons.menu_book_rounded,
           color: Colors.green,
 
           features: [
-
             _FeatureItem(
               'Create Class',
               Icons.add_box,
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => CreateClassPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => CreateClassPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1131,9 +1061,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => ClassManagementPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder:
+                      (_) => ClassManagementPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1144,9 +1073,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => ExamManagementPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => ExamManagementPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1157,8 +1084,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                  const AdminAcademicYearPage(),
+                  builder: (_) => const AdminAcademicYearPage(),
                 ),
               ),
             ),
@@ -1169,9 +1095,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminCreateTimetablePage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder:
+                      (_) =>
+                      AdminCreateTimetablePage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1180,31 +1106,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
           onFeaturesToggle: () => _toggleFeatureSection('Academics'),
         ),
 
-
         const SizedBox(height: 18),
 
-
         // FEES AND FINANCE
-
         _buildFeatureSection(
           key: _feesSectionKey,
           title: 'Fees & Finance',
-          subtitle:
-          'Fee collection and financial management',
+          subtitle: 'Fee collection and financial management',
           icon: Icons.account_balance_wallet,
           color: Colors.orange,
 
           features: [
-
             _FeatureItem(
               'Upload Fees',
               Icons.upload_file,
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminFeeUploadPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => AdminFeeUploadPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1215,9 +1134,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminAnalyticsPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => AdminAnalyticsPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1246,31 +1163,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         ),
 
-
         const SizedBox(height: 18),
 
-
         // REPORTS
-
         _buildFeatureSection(
           key: _reportsSectionKey,
           title: 'Reports & Analytics',
-          subtitle:
-          'School performance and reports',
+          subtitle: 'School performance and reports',
           icon: Icons.insert_chart,
           color: Colors.cyan,
 
           features: [
-
             _FeatureItem(
               'Analytics Dashboard',
               Icons.dashboard,
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AdminAnalyticsPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => AdminAnalyticsPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
@@ -1281,42 +1191,36 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      AdminAttendanceOverviewPage(
-                        schoolId: widget.schoolId,
-                      ),
+                  builder:
+                      (_) => AdminAttendanceOverviewPage(
+                    schoolId: widget.schoolId,
+                  ),
                 ),
               ),
             ),
           ],
-          featuresExpanded: _expandedFeatureSections.contains('Reports & Analytics'),
+          featuresExpanded: _expandedFeatureSections.contains(
+            'Reports & Analytics',
+          ),
           onFeaturesToggle: () => _toggleFeatureSection('Reports & Analytics'),
         ),
 
-
         const SizedBox(height: 18),
 
-
         // COMMUNICATION AND ADMINISTRATION
-
         _buildFeatureSection(
           title: 'Communication & Administration',
-          subtitle:
-          'School communication and administration',
+          subtitle: 'School communication and administration',
           icon: Icons.settings_applications,
           color: Colors.pink,
 
           features: [
-
             _FeatureItem(
               'Upload Notice',
               Icons.campaign,
                   () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                  const AdminNoticePostPage(),
-                ),
+                MaterialPageRoute(builder: (_) => const AdminNoticePostPage()),
               ),
             ),
 
@@ -1325,10 +1229,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               Icons.feedback,
                   () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                  const AdminComplaintsPage(),
-                ),
+                MaterialPageRoute(builder: (_) => const AdminComplaintsPage()),
               ),
             ),
 
@@ -1338,20 +1239,20 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => SchoolSettingsPage(
-                    schoolId: widget.schoolId,
-                  ),
+                  builder: (_) => SchoolSettingsPage(schoolId: widget.schoolId),
                 ),
               ),
             ),
           ],
-          featuresExpanded: _expandedFeatureSections.contains('Communication & Administration'),
-          onFeaturesToggle: () => _toggleFeatureSection('Communication & Administration'),
+          featuresExpanded: _expandedFeatureSections.contains(
+            'Communication & Administration',
+          ),
+          onFeaturesToggle:
+              () => _toggleFeatureSection('Communication & Administration'),
         ),
       ],
     );
   }
-
 
   // ============================================================
   // FEATURE SECTION UI
@@ -1370,7 +1271,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     bool featuresExpanded = false,
     VoidCallback? onFeaturesToggle,
   }) {
-
     return Container(
       key: key,
       width: double.infinity,
@@ -1392,10 +1292,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           Row(
             children: [
-
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -1407,21 +1305,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 26,
-                ),
+                child: Icon(icon, color: color, size: 26),
               ),
 
               const SizedBox(width: 12),
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
                     Text(
                       title,
                       style: const TextStyle(
@@ -1470,87 +1362,84 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ],
           ),
 
-
           const SizedBox(height: 16),
 
+          if (featuresExpanded)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final count =
+                constraints.maxWidth >= 1100
+                    ? 4
+                    : constraints.maxWidth >= 600
+                    ? 3
+                    : 2;
 
-          if (featuresExpanded) LayoutBuilder(
-            builder: (context, constraints) {
+                return GridView.builder(
+                  shrinkWrap: true,
 
-              final count =
-              constraints.maxWidth >= 1100
-                  ? 4
-                  : constraints.maxWidth >= 600
-                  ? 3
-                  : 2;
+                  physics: const NeverScrollableScrollPhysics(),
 
-              return GridView.builder(
+                  itemCount: features.length,
 
-                shrinkWrap: true,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: count,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: constraints.maxWidth < 380 ? 1.35 : 1.75,
+                  ),
 
-                physics:
-                const NeverScrollableScrollPhysics(),
+                  itemBuilder: (context, index) {
+                    final item = features[index];
 
-                itemCount: features.length,
-
-                gridDelegate:
-                SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: count,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: constraints.maxWidth < 380 ? 1.35 : 1.75,
-                ),
-
-                itemBuilder: (context, index) {
-
-                  final item = features[index];
-
-                  return Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: item.onTap,
-                      mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(15),
-                      child: Ink(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFD),
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: const Color(0xFFE9EEF6)),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.11),
-                                borderRadius: BorderRadius.circular(11),
+                    return Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: item.onTap,
+                        mouseCursor: SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(15),
+                        child: Ink(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFD),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: const Color(0xFFE9EEF6)),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.11),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Icon(item.icon, color: color, size: 21),
                               ),
-                              child: Icon(item.icon, color: color, size: 21),
-                            ),
-                            const SizedBox(height: 9),
-                            Text(
-                              item.title,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                height: 1.25,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF26324B),
+                              const SizedBox(height: 9),
+                              Text(
+                                item.title,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF26324B),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+                    );
+                  },
+                );
+              },
+            ),
 
           if (bottomContent != null && isExpanded) ...[
             const SizedBox(height: 16),
@@ -1561,38 +1450,31 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // TODAY'S OVERVIEW
   // ============================================================
 
   Widget _buildTodayOverview() {
-
-    final isWeb =
-        MediaQuery.of(context).size.width >= 900;
+    final isWeb = MediaQuery.of(context).size.width >= 900;
 
     return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
+      future:
+      FirebaseFirestore.instance
           .collectionGroup('records')
           .where(
         'date',
-        isEqualTo:
-        DateFormat('yyyy-MM-dd').format(DateTime.now()),
+        isEqualTo: DateFormat('yyyy-MM-dd').format(DateTime.now()),
       )
           .get(),
 
       builder: (context, snapshot) {
-
         int presentToday = 0;
         int absentToday = 0;
         int lateToday = 0;
 
         if (snapshot.hasData) {
-
           for (var doc in snapshot.data!.docs) {
-
-            final data =
-            doc.data() as Map<String, dynamic>;
+            final data = doc.data() as Map<String, dynamic>;
 
             final status = data['status'] ?? '';
 
@@ -1606,16 +1488,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
           }
         }
 
-        final total =
-            presentToday + absentToday + lateToday;
+        final total = presentToday + absentToday + lateToday;
 
-        final rate = total > 0
-            ? (presentToday / total) * 100
-            : 0.0;
-
+        final rate = total > 0 ? (presentToday / total) * 100 : 0.0;
 
         return Container(
-
           padding: const EdgeInsets.all(16),
 
           decoration: _cardDecoration(),
@@ -1623,20 +1500,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               const Row(
                 children: [
-                  Icon(
-                    Icons.today,
-                    color: Colors.blue,
-                  ),
+                  Icon(Icons.today, color: Colors.blue),
                   SizedBox(width: 8),
                   Text(
                     "Today's Overview",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1644,11 +1514,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
               const SizedBox(height: 20),
 
               Row(
-                mainAxisAlignment: isWeb
+                mainAxisAlignment:
+                isWeb
                     ? MainAxisAlignment.spaceEvenly
                     : MainAxisAlignment.spaceAround,
                 children: [
-
                   _OverviewItem(
                     title: 'Present',
                     value: presentToday.toString(),
@@ -1685,13 +1555,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // PERIOD SELECTOR
   // ============================================================
 
   Widget _buildPeriodSelector() {
-
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: _cardDecoration(),
@@ -1699,7 +1567,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-
           _PeriodChip(
             label: 'Week',
             value: 'week',
@@ -1731,22 +1598,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // ATTENDANCE CHART
   // ============================================================
 
   Widget _buildAttendanceChart() {
-
-    final rawData =
-    _cachedChartData['dailyAttendance'];
+    final rawData = _cachedChartData['dailyAttendance'];
 
     final Map<String, int> dailyData = {};
 
     if (rawData is Map) {
       rawData.forEach((key, value) {
-        dailyData[key.toString()] =
-            (value as num?)?.toInt() ?? 0;
+        dailyData[key.toString()] = (value as num?)?.toInt() ?? 0;
       });
     }
 
@@ -1755,23 +1618,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
     List<String> last7Days = [];
 
     for (int i = 6; i >= 0; i--) {
-
-      final date = DateFormat('yyyy-MM-dd')
-          .format(DateTime.now().subtract(Duration(days: i)));
+      final date = DateFormat(
+        'yyyy-MM-dd',
+      ).format(DateTime.now().subtract(Duration(days: i)));
 
       last7Days.add(date);
 
-      spots.add(
-        FlSpot(
-          (6 - i).toDouble(),
-          (dailyData[date] ?? 0).toDouble(),
-        ),
-      );
+      spots.add(FlSpot((6 - i).toDouble(), (dailyData[date] ?? 0).toDouble()));
     }
 
-
     return Container(
-
       padding: const EdgeInsets.all(16),
 
       decoration: _cardDecoration(),
@@ -1779,20 +1635,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           const Row(
             children: [
-              Icon(
-                Icons.bar_chart,
-                color: Colors.blue,
-              ),
+              Icon(Icons.bar_chart, color: Colors.blue),
               SizedBox(width: 8),
               Text(
                 'Attendance Trend',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -1801,10 +1650,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
           Text(
             'Last 7 days attendance count',
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
           ),
 
           const SizedBox(height: 20),
@@ -1813,14 +1659,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
             height: 250,
 
             child: LineChart(
-
               LineChartData(
-
-                gridData:
-                const FlGridData(show: true),
+                gridData: const FlGridData(show: true),
 
                 titlesData: FlTitlesData(
-
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -1828,9 +1670,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       getTitlesWidget: (value, meta) {
                         return Text(
                           value.toInt().toString(),
-                          style: const TextStyle(
-                            fontSize: 10,
-                          ),
+                          style: const TextStyle(fontSize: 10),
                         );
                       },
                     ),
@@ -1840,21 +1680,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
-
                         final index = value.toInt();
 
-                        if (index >= 0 &&
-                            index < last7Days.length) {
-
+                        if (index >= 0 && index < last7Days.length) {
                           return Text(
-                            DateFormat('E').format(
-                              DateTime.parse(
-                                last7Days[index],
-                              ),
-                            ),
-                            style: const TextStyle(
-                              fontSize: 10,
-                            ),
+                            DateFormat(
+                              'E',
+                            ).format(DateTime.parse(last7Days[index])),
+                            style: const TextStyle(fontSize: 10),
                           );
                         }
 
@@ -1864,22 +1697,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
 
                   rightTitles: const AxisTitles(
-                    sideTitles:
-                    SideTitles(showTitles: false),
+                    sideTitles: SideTitles(showTitles: false),
                   ),
 
                   topTitles: const AxisTitles(
-                    sideTitles:
-                    SideTitles(showTitles: false),
+                    sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
 
                 borderData: FlBorderData(show: true),
 
                 lineBarsData: [
-
                   LineChartBarData(
-
                     spots: spots,
 
                     isCurved: true,
@@ -1888,14 +1717,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
                     barWidth: 3,
 
-                    dotData:
-                    const FlDotData(show: true),
+                    dotData: const FlDotData(show: true),
 
                     belowBarData: BarAreaData(
                       show: true,
-                      color: Colors.blue.withValues(
-                        alpha: 0.1,
-                      ),
+                      color: Colors.blue.withValues(alpha: 0.1),
                     ),
                   ),
                 ],
@@ -1907,43 +1733,31 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-
   // ============================================================
   // FEE CHART
   // ============================================================
 
   Widget _buildFeeChart() {
-
-    final rawMonthlyFee =
-    _cachedChartData['monthlyFee'];
+    final rawMonthlyFee = _cachedChartData['monthlyFee'];
 
     final Map<String, double> monthlyFee = {};
 
     if (rawMonthlyFee is Map) {
-
       rawMonthlyFee.forEach((key, value) {
-
-        monthlyFee[key.toString()] =
-            (value as num?)?.toDouble() ?? 0.0;
+        monthlyFee[key.toString()] = (value as num?)?.toDouble() ?? 0.0;
       });
     }
 
-
-    List<String> months =
-    monthlyFee.keys.toList();
+    List<String> months = monthlyFee.keys.toList();
 
     months.sort();
 
     if (months.isEmpty) {
-
       for (int i = 5; i >= 0; i--) {
-
         months.add(
-          DateFormat('yyyy-MM').format(
-            DateTime.now().subtract(
-              Duration(days: 30 * i),
-            ),
-          ),
+          DateFormat(
+            'yyyy-MM',
+          ).format(DateTime.now().subtract(Duration(days: 30 * i))),
         );
       }
     }
@@ -1952,16 +1766,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
       months = months.sublist(months.length - 6);
     }
 
-
     List<BarChartGroupData> barGroups = [];
 
     double maxY = 0;
 
-
     for (int i = 0; i < months.length; i++) {
-
-      final amount =
-          monthlyFee[months[i]] ?? 0.0;
+      final amount = monthlyFee[months[i]] ?? 0.0;
 
       if (amount > maxY) {
         maxY = amount;
@@ -1982,14 +1792,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
       );
     }
 
-
     maxY = maxY > 0 ? maxY * 1.1 : 100000;
 
     final interval = maxY / 5;
 
-
     return Container(
-
       padding: const EdgeInsets.all(16),
 
       decoration: _cardDecoration(),
@@ -1997,20 +1804,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           const Row(
             children: [
-              Icon(
-                Icons.currency_rupee,
-                color: Colors.green,
-              ),
+              Icon(Icons.currency_rupee, color: Colors.green),
               SizedBox(width: 8),
               Text(
                 'Fee Collection',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -2019,10 +1819,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
           Text(
             'Monthly fee collection trend',
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
           ),
 
           const SizedBox(height: 20),
@@ -2031,34 +1828,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
             height: 250,
 
             child: BarChart(
-
               BarChartData(
-
                 barGroups: barGroups,
 
-                alignment:
-                BarChartAlignment.spaceAround,
+                alignment: BarChartAlignment.spaceAround,
 
                 maxY: maxY,
 
                 minY: 0,
 
                 titlesData: FlTitlesData(
-
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 55,
                       interval: interval,
                       getTitlesWidget: (value, meta) {
-
                         return Text(
                           value >= 1000
                               ? '₹${(value / 1000).toInt()}k'
                               : '₹${value.toInt()}',
-                          style: const TextStyle(
-                            fontSize: 10,
-                          ),
+                          style: const TextStyle(fontSize: 10),
                         );
                       },
                     ),
@@ -2068,21 +1858,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
-
                         final index = value.toInt();
 
-                        if (index >= 0 &&
-                            index < months.length) {
-
-                          final date = DateTime.parse(
-                            '${months[index]}-01',
-                          );
+                        if (index >= 0 && index < months.length) {
+                          final date = DateTime.parse('${months[index]}-01');
 
                           return Text(
                             DateFormat('MMM').format(date),
-                            style: const TextStyle(
-                              fontSize: 10,
-                            ),
+                            style: const TextStyle(fontSize: 10),
                           );
                         }
 
@@ -2092,36 +1875,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
 
                   rightTitles: const AxisTitles(
-                    sideTitles:
-                    SideTitles(showTitles: false),
+                    sideTitles: SideTitles(showTitles: false),
                   ),
 
                   topTitles: const AxisTitles(
-                    sideTitles:
-                    SideTitles(showTitles: false),
+                    sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
 
-                gridData:
-                const FlGridData(show: true),
+                gridData: const FlGridData(show: true),
 
-                borderData:
-                FlBorderData(show: true),
+                borderData: FlBorderData(show: true),
 
                 barTouchData: BarTouchData(
-
                   enabled: true,
 
-                  touchTooltipData:
-                  BarTouchTooltipData(
-
-                    getTooltipItem: (
-                        group,
-                        groupIndex,
-                        rod,
-                        rodIndex,
-                        ) {
-
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       return BarTooltipItem(
                         '₹${rod.toY.toInt()}',
                         const TextStyle(
@@ -2139,7 +1909,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ),
     );
   }
-
 
   // ============================================================
   // DRAWER
@@ -2178,7 +1947,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text('Admin Panel', style: TextStyle(color: Colors.white70)),
+                    Text(
+                      'Admin Panel',
+                      style: TextStyle(color: Colors.white70),
+                    ),
                   ],
                 ),
               ),
@@ -2200,34 +1972,116 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       'Student Management',
                       StudentManagementPage(schoolId: widget.schoolId),
                     ),
-                    _drawerItem(Icons.fact_check, 'Student Attendance', SelectClassForAttendancePage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.currency_rupee, 'Student Fees', AdminFeeUploadPage(schoolId: widget.schoolId)),
+                    _drawerItem(
+                      Icons.fact_check,
+                      'Student Attendance',
+                      SelectClassForAttendancePage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.currency_rupee,
+                      'Student Fees',
+                      AdminFeeUploadPage(schoolId: widget.schoolId),
+                    ),
                   ]),
                   _drawerGroup(Icons.school_rounded, 'Teachers & Staff', [
-                    _drawerItem(Icons.groups, 'Teacher Management', TeacherManagementPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.event_note, 'Leave Management', const AdminLeaveManagement()),
-                    _drawerItem(Icons.fact_check_outlined, 'Staff Attendance', AdminAttendanceOverviewPage(schoolId: widget.schoolId)),
+                    _drawerItem(
+                      Icons.person_add_alt_1_rounded,
+                      'Add Teacher',
+                      AdminAddTeacherPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.groups,
+                      'Teacher Management',
+                      TeacherManagementPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.menu_book_rounded,
+                      'Subject Management',
+                      SubjectManagementPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.event_note,
+                      'Leave Management',
+                      const AdminLeaveManagement(),
+                    ),
+                    _drawerItem(
+                      Icons.fact_check_outlined,
+                      'Staff Attendance',
+                      AdminAttendanceOverviewPage(schoolId: widget.schoolId),
+                    ),
                   ]),
                   _drawerGroup(Icons.menu_book_rounded, 'Academics', [
-                    _drawerItem(Icons.add_box, 'Create Class', CreateClassPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.class_, 'Classes & Sections', ClassManagementPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.assignment, 'Examinations', ExamManagementPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.calendar_month, 'Academic Year', const AdminAcademicYearPage()),
-                    _drawerItem(Icons.schedule, 'Timetable', AdminCreateTimetablePage(schoolId: widget.schoolId)),
+                    _drawerItem(
+                      Icons.add_box,
+                      'Create Class',
+                      CreateClassPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.class_,
+                      'Classes & Sections',
+                      ClassManagementPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.assignment,
+                      'Examinations',
+                      ExamManagementPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.calendar_month,
+                      'Academic Year',
+                      const AdminAcademicYearPage(),
+                    ),
+                    _drawerItem(
+                      Icons.schedule,
+                      'Timetable',
+                      AdminCreateTimetablePage(schoolId: widget.schoolId),
+                    ),
                   ]),
                   _drawerGroup(Icons.account_balance_wallet, 'Fees & Finance', [
-                    _drawerItem(Icons.upload_file, 'Upload Fees', AdminFeeUploadPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.analytics, 'Fee Analytics', AdminAnalyticsPage(schoolId: widget.schoolId)),
+                    _drawerItem(
+                      Icons.upload_file,
+                      'Upload Fees',
+                      AdminFeeUploadPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.analytics,
+                      'Fee Analytics',
+                      AdminAnalyticsPage(schoolId: widget.schoolId),
+                    ),
                   ]),
                   _drawerGroup(Icons.insert_chart, 'Reports & Analytics', [
-                    _drawerItem(Icons.dashboard, 'Analytics Dashboard', AdminAnalyticsPage(schoolId: widget.schoolId)),
-                    _drawerItem(Icons.bar_chart, 'Attendance Reports', AdminAttendanceOverviewPage(schoolId: widget.schoolId)),
+                    _drawerItem(
+                      Icons.dashboard,
+                      'Analytics Dashboard',
+                      AdminAnalyticsPage(schoolId: widget.schoolId),
+                    ),
+                    _drawerItem(
+                      Icons.bar_chart,
+                      'Attendance Reports',
+                      AdminAttendanceOverviewPage(schoolId: widget.schoolId),
+                    ),
                   ]),
-                  _drawerGroup(Icons.settings_applications, 'Communication & Administration', [
-                    _drawerItem(Icons.campaign, 'Upload Notice', const AdminNoticePostPage()),
-                    _drawerItem(Icons.feedback, 'Complaints', const AdminComplaintsPage()),
-                    _drawerItem(Icons.settings, 'School Settings', SchoolSettingsPage(schoolId: widget.schoolId)),
-                  ]),
+                  _drawerGroup(
+                    Icons.settings_applications,
+                    'Communication & Administration',
+                    [
+                      _drawerItem(
+                        Icons.campaign,
+                        'Upload Notice',
+                        const AdminNoticePostPage(),
+                      ),
+                      _drawerItem(
+                        Icons.feedback,
+                        'Complaints',
+                        const AdminComplaintsPage(),
+                      ),
+                      _drawerItem(
+                        Icons.settings,
+                        'School Settings',
+                        SchoolSettingsPage(schoolId: widget.schoolId),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -2281,47 +2135,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _drawerItem(
-      IconData icon,
-      String title,
-      Widget? page,
-      ) {
-
+  Widget _drawerItem(IconData icon, String title, Widget? page) {
     return ListTile(
-
-      leading: Icon(
-        icon,
-        color: Colors.blueGrey,
-      ),
+      leading: Icon(icon, color: Colors.blueGrey),
 
       title: Text(title),
 
       onTap: () {
-
         Navigator.pop(context);
 
         if (page != null) {
-
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => page,
-            ),
-          );
+          Navigator.push(context, MaterialPageRoute(builder: (_) => page));
         }
       },
     );
   }
-
 
   // ============================================================
   // COMMON CARD DECORATION
   // ============================================================
 
   BoxDecoration _cardDecoration() {
-
     return BoxDecoration(
-
       color: Colors.white,
 
       borderRadius: BorderRadius.circular(18),
@@ -2335,9 +2170,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ],
     );
   }
-
 }
-
 
 // A lightweight, self-contained school-front illustration. It uses Flutter
 // widgets only, so no external image asset or network connection is required.
@@ -2364,7 +2197,11 @@ class _SchoolFrontIllustration extends StatelessWidget {
           Positioned(
             top: 12,
             right: 22,
-            child: Icon(Icons.wb_sunny_rounded, color: Colors.orange.shade300, size: 23),
+            child: Icon(
+              Icons.wb_sunny_rounded,
+              color: Colors.orange.shade300,
+              size: 23,
+            ),
           ),
           Positioned(
             bottom: 0,
@@ -2379,7 +2216,9 @@ class _SchoolFrontIllustration extends StatelessWidget {
               height: 66,
               decoration: BoxDecoration(
                 color: const Color(0xFFFFFEFA),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(7),
+                ),
                 border: Border.all(color: const Color(0xFF9CB8D8), width: 1.2),
               ),
               child: Column(
@@ -2389,11 +2228,18 @@ class _SchoolFrontIllustration extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(
                       color: Color(0xFF245DA8),
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(6),
+                      ),
                     ),
                     child: const Text(
                       'SMART SCHOOL',
-                      style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ),
                   Expanded(
@@ -2407,9 +2253,15 @@ class _SchoolFrontIllustration extends StatelessWidget {
                           height: 39,
                           decoration: const BoxDecoration(
                             color: Color(0xFFB9D3F1),
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(13),
+                            ),
                           ),
-                          child: const Icon(Icons.door_front_door, color: Color(0xFF245DA8), size: 18),
+                          child: const Icon(
+                            Icons.door_front_door,
+                            color: Color(0xFF245DA8),
+                            size: 18,
+                          ),
                         ),
                         _schoolWindow(),
                         _schoolWindow(),
@@ -2422,7 +2274,11 @@ class _SchoolFrontIllustration extends StatelessWidget {
           ),
           Positioned(
             bottom: 78,
-            child: Icon(Icons.account_balance, size: 27, color: Colors.blue.shade800),
+            child: Icon(
+              Icons.account_balance,
+              size: 27,
+              color: Colors.blue.shade800,
+            ),
           ),
         ],
       ),
@@ -2445,20 +2301,14 @@ class _SchoolFrontIllustration extends StatelessWidget {
 // ============================================================
 
 class _FeatureItem {
-
   final String title;
 
   final IconData icon;
 
   final VoidCallback onTap;
 
-  const _FeatureItem(
-      this.title,
-      this.icon,
-      this.onTap,
-      );
+  const _FeatureItem(this.title, this.icon, this.onTap);
 }
-
 
 // ============================================================
 // STATISTICS CARD
@@ -2542,7 +2392,11 @@ class _StatCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.arrow_outward_rounded, size: 13, color: Colors.blueGrey.shade300),
+              Icon(
+                Icons.arrow_outward_rounded,
+                size: 13,
+                color: Colors.blueGrey.shade300,
+              ),
             ],
           ),
         ),
@@ -2551,13 +2405,11 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-
 // ============================================================
 // OVERVIEW ITEM
 // ============================================================
 
 class _OverviewItem extends StatelessWidget {
-
   final String title;
 
   final String value;
@@ -2575,10 +2427,8 @@ class _OverviewItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return Column(
       children: [
-
         Container(
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
@@ -2599,25 +2449,17 @@ class _OverviewItem extends StatelessWidget {
           ),
         ),
 
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 11,
-            color: Colors.grey,
-          ),
-        ),
+        Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
     );
   }
 }
-
 
 // ============================================================
 // PERIOD CHIP
 // ============================================================
 
 class _PeriodChip extends StatelessWidget {
-
   final String label;
 
   final String value;
@@ -2635,28 +2477,30 @@ class _PeriodChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return GestureDetector(
-
       onTap: onTap,
 
       child: Container(
-
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFF245DB5) : const Color(0xFFF2F5FA),
           borderRadius: BorderRadius.circular(12),
-          boxShadow: selected
-              ? [BoxShadow(color: const Color(0xFF245DB5).withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 3))]
+          boxShadow:
+          selected
+              ? [
+            BoxShadow(
+              color: const Color(0xFF245DB5).withValues(alpha: 0.18),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ]
               : null,
         ),
 
         child: Text(
           label,
           style: TextStyle(
-            color: selected
-                ? Colors.white
-                : Colors.grey.shade700,
+            color: selected ? Colors.white : Colors.grey.shade700,
             fontWeight: FontWeight.w600,
           ),
         ),

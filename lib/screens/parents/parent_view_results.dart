@@ -39,12 +39,12 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
     try {
       final parentUid = FirebaseAuth.instance.currentUser!.uid;
       final studentsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('students')
-              .where('parentUid', isEqualTo: parentUid)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('students')
+          .where('parentUid', isEqualTo: parentUid)
+          .get();
 
       _students =
           studentsSnapshot.docs.map((doc) {
@@ -63,7 +63,7 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
       if (_students.isNotEmpty) {
         if (widget.studentId != null) {
           final foundStudent = _students.firstWhere(
-            (s) => s['id'] == widget.studentId,
+                (s) => s['id'] == widget.studentId,
             orElse: () => _students.first,
           );
           _selectedStudentId = foundStudent['id'];
@@ -111,17 +111,27 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
     if (className == null || className.isEmpty) return;
 
     try {
-      final examsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exams')
-              .where('className', isEqualTo: className)
-              .orderBy('createdAt', descending: true)
-              .get();
+      final examsSnapshot = await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('exams')
+          .where('className', isEqualTo: className)
+          .get();
+
+      final publishedExamDocs = examsSnapshot.docs.where((doc) {
+        return doc.data()['status'] == 'published';
+      }).toList();
+
+      publishedExamDocs.sort((a, b) {
+        final aDate = a.data()['createdAt'];
+        final bDate = b.data()['createdAt'];
+        final aTime = aDate is Timestamp ? aDate.millisecondsSinceEpoch : 0;
+        final bTime = bDate is Timestamp ? bDate.millisecondsSinceEpoch : 0;
+        return bTime.compareTo(aTime);
+      });
 
       _exams =
-          examsSnapshot.docs.map((doc) {
+          publishedExamDocs.map((doc) {
             final data = doc.data();
             final startDate = data['startDate'] as Timestamp?;
             return {
@@ -129,16 +139,16 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
               'name': data['examName'] ?? data['name'] ?? 'Unknown Exam',
               'type': data['examType'] ?? 'Regular',
               'date':
-                  startDate != null
-                      ? DateFormat('dd MMM yyyy').format(startDate.toDate())
-                      : 'Date not set',
+              startDate != null
+                  ? DateFormat('dd MMM yyyy').format(startDate.toDate())
+                  : 'Date not set',
               'startDate': startDate,
               'endDate': data['endDate'] as Timestamp?,
               'subjects': List<String>.from(data['subjects'] ?? []),
               'maxMarks':
-                  (data['maxMarks'] as List?)
-                      ?.map((e) => (e as num).toInt())
-                      .toList() ??
+              (data['maxMarks'] as List?)
+                  ?.map((e) => (e as num).toInt())
+                  .toList() ??
                   [],
               'marksEntered': data['marksEntered'] ?? 0,
               'totalMarks': data['totalMarks'] ?? 0,
@@ -171,32 +181,30 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
 
     try {
       // Get results from exam_results collection
-      final resultsSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exam_results')
-              .where('studentId', isEqualTo: _selectedStudentId)
-              .where('examId', isEqualTo: _selectedExamId)
-              .get();
+      final resultsSnapshot = await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('exam_results')
+          .where('examId', isEqualTo: _selectedExamId)
+          .get();
 
-      if (resultsSnapshot.docs.isNotEmpty) {
-        _results =
-            resultsSnapshot.docs.map((doc) {
-              final data = doc.data();
-              return {
-                'subject': data['subject'] ?? 'Unknown',
-                'marksObtained': data['marksObtained'] ?? 0,
-                'maxMarks': data['maxMarks'] ?? 100,
-                'percentage': data['percentage'] ?? 0.0,
-                'grade': data['grade'] ?? 'N/A',
-                'remarks': data['remarks'] ?? '',
-              };
-            }).toList();
-      } else {
-        // No results found for this exam
-        _results = [];
-      }
+      final publishedResults = resultsSnapshot.docs.where((doc) {
+        final data = doc.data();
+        return data['studentId'] == _selectedStudentId &&
+            data['status'] == 'published';
+      }).toList();
+
+      _results = publishedResults.map((doc) {
+        final data = doc.data();
+        return {
+          'subject': data['subject'] ?? 'Unknown',
+          'marksObtained': (data['marksObtained'] as num?)?.toDouble() ?? 0,
+          'maxMarks': (data['maxMarks'] as num?)?.toDouble() ?? 100,
+          'percentage': (data['percentage'] as num?)?.toDouble() ?? 0.0,
+          'grade': data['grade'] ?? 'N/A',
+          'remarks': data['remarks'] ?? '',
+        };
+      }).toList();
 
       // Sort results alphabetically by subject
       _results.sort((a, b) => a['subject'].compareTo(b['subject']));
@@ -219,7 +227,7 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
     if (_results.isEmpty) return 0;
     double totalPercentage = 0;
     for (var result in _results) {
-      totalPercentage += result['percentage'] as double;
+      totalPercentage += (result['percentage'] as num).toDouble();
     }
     return totalPercentage / _results.length;
   }
@@ -227,7 +235,7 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
   int get _totalMarksObtained {
     int total = 0;
     for (var result in _results) {
-      total += result['marksObtained'] as int;
+      total += (result['marksObtained'] as num).toInt();
     }
     return total;
   }
@@ -235,7 +243,7 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
   int get _totalMaxMarks {
     int total = 0;
     for (var result in _results) {
-      total += result['maxMarks'] as int;
+      total += (result['maxMarks'] as num).toInt();
     }
     return total;
   }
@@ -301,16 +309,16 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
           if (_results.isNotEmpty)
             IconButton(
               icon:
-                  _isExporting
-                      ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                      : const Icon(Icons.picture_as_pdf),
+              _isExporting
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+                  : const Icon(Icons.picture_as_pdf),
               onPressed: _isExporting ? null : _exportResults,
               tooltip: 'Export as PDF',
             ),
@@ -324,26 +332,26 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
         ],
       ),
       body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _students.isEmpty
-              ? _buildEmptyState(
-                'No Children Linked',
-                'Please contact the school admin to link your children.',
-              )
-              : _exams.isEmpty
-              ? _buildEmptyState(
-                'No Exams Found',
-                'No exams have been created for this class yet.',
-              )
-              : Column(
-                children: [
-                  if (_students.length > 1) _buildStudentSelector(),
-                  _buildExamSelector(),
-                  const SizedBox(height: 8),
-                  Expanded(child: _buildResultsView()),
-                ],
-              ),
+      _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _students.isEmpty
+          ? _buildEmptyState(
+        'No Children Linked',
+        'Please contact the school admin to link your children.',
+      )
+          : _exams.isEmpty
+          ? _buildEmptyState(
+        'No Exams Found',
+        'No exams have been created for this class yet.',
+      )
+          : Column(
+        children: [
+          if (_students.length > 1) _buildStudentSelector(),
+          _buildExamSelector(),
+          const SizedBox(height: 8),
+          Expanded(child: _buildResultsView()),
+        ],
+      ),
     );
   }
 
@@ -395,15 +403,15 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
                 isExpanded: true,
                 icon: const Icon(Icons.arrow_drop_down, color: Colors.orange),
                 items:
-                    _students.map<DropdownMenuItem<String>>((student) {
-                      return DropdownMenuItem<String>(
-                        value: student['id'] as String,
-                        child: Text(
-                          '${student['name']} (${student['class']}-${student['section']})',
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      );
-                    }).toList(),
+                _students.map<DropdownMenuItem<String>>((student) {
+                  return DropdownMenuItem<String>(
+                    value: student['id'] as String,
+                    child: Text(
+                      '${student['name']} (${student['class']}-${student['section']})',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  );
+                }).toList(),
                 onChanged: (value) async {
                   setState(() {
                     _selectedStudentId = value;
@@ -473,58 +481,58 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
                       color: Colors.orange,
                     ),
                     items:
-                        _exams.map<DropdownMenuItem<String>>((exam) {
-                          final hasResults =
-                              examsWithResults[exam['id']] ?? false;
-                          return DropdownMenuItem<String>(
-                            value: exam['id'] as String,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                    _exams.map<DropdownMenuItem<String>>((exam) {
+                      final hasResults =
+                          examsWithResults[exam['id']] ?? false;
+                      return DropdownMenuItem<String>(
+                        value: exam['id'] as String,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      exam['name'],
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    if (hasResults)
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 8),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.shade100,
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Published',
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            color: Colors.green.shade700,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
                                 Text(
-                                  exam['date'],
+                                  exam['name'],
                                   style: const TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.grey,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
+                                if (hasResults)
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green.shade100,
+                                      borderRadius: BorderRadius.circular(
+                                        10,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Published',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: Colors.green.shade700,
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
-                          );
-                        }).toList(),
+                            Text(
+                              exam['date'],
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
                     onChanged: (value) async {
                       setState(() {
                         _selectedExamId = value;
@@ -552,14 +560,14 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
     final Map<String, bool> resultMap = {};
     for (var exam in _exams) {
       final snapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('exam_results')
-              .where('examId', isEqualTo: exam['id'])
-              .where('studentId', isEqualTo: _selectedStudentId)
-              .limit(1)
-              .get();
+      await FirebaseFirestore.instance
+          .collection('schools')
+          .doc(AppConfig.schoolId)
+          .collection('exam_results')
+          .where('examId', isEqualTo: exam['id'])
+          .where('studentId', isEqualTo: _selectedStudentId)
+          .limit(1)
+          .get();
       resultMap[exam['id']] = snapshot.docs.isNotEmpty;
     }
     return resultMap;
@@ -769,11 +777,11 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
   }
 
   Widget _buildResultCard(Map<String, dynamic> result) {
-    final percentage = result['percentage'] as double;
+    final percentage = (result['percentage'] as num).toDouble();
     Color gradeColor =
-        percentage >= 80
-            ? Colors.green
-            : (percentage >= 60 ? Colors.orange : Colors.red);
+    percentage >= 80
+        ? Colors.green
+        : (percentage >= 60 ? Colors.orange : Colors.red);
 
     IconData getIcon() {
       if (percentage >= 80) return Icons.emoji_events;
@@ -893,7 +901,7 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
   }
 
   void _showResultDetail(Map<String, dynamic> result) {
-    final percentage = result['percentage'] as double;
+    final percentage = (result['percentage'] as num).toDouble();
     final marksObtained = result['marksObtained'];
     final maxMarks = result['maxMarks'];
 
@@ -905,87 +913,87 @@ class _ParentViewResultsPageState extends State<ParentViewResultsPage> {
       ),
       builder:
           (context) => Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    Icons.assignment_turned_in,
+                    color: Colors.orange.shade700,
+                    size: 30,
                   ),
                 ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade100,
-                        borderRadius: BorderRadius.circular(16),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        result['subject'],
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.assignment_turned_in,
-                        color: Colors.orange.shade700,
-                        size: 30,
+                      Text(
+                        'Exam Result Details',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            result['subject'],
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            'Exam Result Details',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Divider(),
-                _detailRow('Marks Obtained', '$marksObtained / $maxMarks'),
-                _detailRow('Percentage', '${percentage.toStringAsFixed(2)}%'),
-                _detailRow('Grade', result['grade']),
-                if (result['remarks'] != null &&
-                    result['remarks'].toString().isNotEmpty)
-                  _detailRow('Remarks', result['remarks']),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text("Close"),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 20),
+            const Divider(),
+            _detailRow('Marks Obtained', '$marksObtained / $maxMarks'),
+            _detailRow('Percentage', '${percentage.toStringAsFixed(2)}%'),
+            _detailRow('Grade', result['grade']),
+            if (result['remarks'] != null &&
+                result['remarks'].toString().isNotEmpty)
+              _detailRow('Remarks', result['remarks']),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text("Close"),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

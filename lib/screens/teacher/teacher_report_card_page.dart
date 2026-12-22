@@ -1,10 +1,11 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:schoolprojectjan/app_config.dart';
+import 'package:schoolprojectjan/screens/teacher/teacher_report_cards_overview_page.dart';
+import 'package:schoolprojectjan/services/report_card_sync_service.dart';
 
-/// New, separate report-card workflow. Does not read or write TeacherUploadMarksPage data.
+/// Individual report-card entry using the shared report-card collection and document identity.
 class TeacherReportCardPage extends StatefulWidget {
   final List<Map<String, dynamic>> assignedClasses;
 
@@ -21,16 +22,23 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
   final _formKey = GlobalKey<FormState>();
   final _examController = TextEditingController();
   final _yearController = TextEditingController(text: '2026-2027');
-  final List<_SubjectMark> _subjects = [_SubjectMark()];
+  final List<_SubjectMark> _subjects = [
+    _SubjectMark('Tamil'),
+    _SubjectMark('English'),
+    _SubjectMark('Maths'),
+    _SubjectMark('Science'),
+    _SubjectMark('Social Science'),
+  ];
   String? _classKey;
   String? _studentId;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _students = [];
   bool _loadingStudents = false;
   bool _saving = false;
+  int _visibilityDays = 7;
 
   CollectionReference<Map<String, dynamic>> get _reports =>
       FirebaseFirestore.instance
-          .collection(AppConfig.schoolsCollection)
+          .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('report_cards');
 
@@ -60,7 +68,7 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
     });
     try {
       final snapshot = await FirebaseFirestore.instance
-          .collection(AppConfig.schoolsCollection)
+          .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('students')
           .where('class', isEqualTo: selected['className'])
@@ -121,7 +129,7 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
     percentage >= 80 ? 'A' :
     percentage >= 70 ? 'B' :
     percentage >= 60 ? 'C' :
-    percentage >= 50 ? 'D' : 'E';
+    percentage >= 50 ? 'D' : percentage >= 35 ? 'E' : 'F';
     final teacher = FirebaseAuth.instance.currentUser;
     if (teacher == null) {
       _message('Please sign in again.', error: true);
@@ -130,29 +138,15 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
 
     setState(() => _saving = true);
     try {
-      // Look for a report with the same student, exam and academic year.
-      // If found, update it; otherwise create a new report document.
-      final existingReports = await _reports
-          .where('studentId', isEqualTo: student.id)
-          .get();
-
-      QueryDocumentSnapshot<Map<String, dynamic>>? existingReport;
+      // Keep one report-card document per student, exam and academic year.
       final examName = _examController.text.trim();
       final academicYear = _yearController.text.trim();
-
-      for (final doc in existingReports.docs) {
-        final data = doc.data();
-        final savedExam = (data['examName'] ?? '').toString().trim();
-        final savedYear = (data['academicYear'] ?? '').toString().trim();
-
-        if (savedExam.toLowerCase() == examName.toLowerCase() &&
-            savedYear == academicYear) {
-          existingReport = doc;
-          break;
-        }
-      }
-
-      final ref = existingReport?.reference ?? _reports.doc();
+      final ref = await ReportCardSyncService.canonicalRef(
+        studentId: student.id,
+        examName: examName,
+        academicYear: academicYear,
+      );
+      final existing = await ref.get();
       final reportData = <String, dynamic>{
         'studentId': student.id,
         'studentName': studentData['name'] ?? 'Student',
@@ -165,37 +159,50 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
         'obtainedMarks': obtainedTotal,
         'percentage': double.parse(percentage.toStringAsFixed(2)),
         'grade': grade,
-        'result': percentage >= 35 ? 'Pass' : 'Needs Improvement',
+        'result': percentage >= 35 ? 'Pass' : 'Fail',
         'teacherId': teacher.uid,
         'updatedAt': FieldValue.serverTimestamp(),
         'status': publish ? 'published' : 'draft',
       };
-
-      // Keep the original creation timestamp when updating an existing report.
-      if (existingReport == null) {
+      if (!existing.exists) {
         reportData['createdAt'] = FieldValue.serverTimestamp();
       }
-
       await ref.set(reportData, SetOptions(merge: true));
+      if (publish) {
+        final parentUid = studentData['parentUID'] ?? studentData['parentUid'];
+        if (parentUid is String && parentUid.isNotEmpty) {
+          await FirebaseFirestore.instance
+              .collection('schools')
+              .doc(AppConfig.schoolId)
+              .collection('notifications')
+              .add({
+            'userId': parentUid,
+            'studentId': student.id,
+            'title': 'Report card published: $examName',
+            'message': '${studentData['name'] ?? 'Student'} report card for $examName is now available.',
+            'type': 'report_card',
+            'isRead': false,
+            'createdAt': FieldValue.serverTimestamp(),
+            'deletedFor': <String>[],
+            'senderUid': teacher.uid,
+            'senderRole': 'teacher',
+            'senderName': teacher.displayName ?? 'Teacher',
+            'visibilityDays': _visibilityDays,
+            'expiresAt': Timestamp.fromDate(DateTime.now().add(Duration(days: _visibilityDays))),
+            'isDeleted': false,
+            'additionalData': {'reportCardId': ref.id, 'examName': examName, 'academicYear': academicYear},
+          });
+        }
+      }
       if (!mounted) return;
-
-      _message(
-        existingReport != null
-            ? (publish
-            ? 'Report card updated and published.'
-            : 'Report card updated as draft.')
-            : (publish
-            ? 'Report card published successfully.'
-            : 'Report card saved as draft.'),
-      );
-
+      _message(publish ? 'Report card published.' : 'Report card saved as draft.');
       if (publish) {
         _formKey.currentState!.reset();
         _examController.clear();
-        for (final subject in _subjects) {
-          subject.nameController.clear();
-          subject.maxController.text = '100';
-          subject.obtainedController.clear();
+        for (final s in _subjects) {
+          s.nameController.clear();
+          s.maxController.clear();
+          s.obtainedController.clear();
         }
         setState(() => _studentId = null);
       }
@@ -223,6 +230,16 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
         title: const Text('Report Cards'),
         backgroundColor: const Color(0xFF3949AB),
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'View all report cards',
+            icon: const Icon(Icons.list_alt),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TeacherReportCardsOverviewPage()),
+            ),
+          ),
+        ],
       ),
       body: widget.assignedClasses.isEmpty
           ? const Center(child: Text('No assigned classes were found.'))
@@ -251,10 +268,29 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
               validator: (v) => v == null || v.trim().isEmpty
                   ? 'Enter academic year' : null,
             ),
+            const SizedBox(height: 12),
+            _sectionTitle('Dashboard notification visibility'),
+            DropdownButtonFormField<int>(
+              value: _visibilityDays,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Visible to parent/student for',
+                prefixIcon: Icon(Icons.visibility_outlined),
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 7, child: Text('7 Days')),
+                DropdownMenuItem(value: 15, child: Text('15 Days')),
+                DropdownMenuItem(value: 30, child: Text('30 Days')),
+              ],
+              onChanged: _saving ? null : (value) {
+                if (value != null) setState(() => _visibilityDays = value);
+              },
+            ),
             const SizedBox(height: 18),
             _sectionTitle('Student'),
             DropdownButtonFormField<String>(
-              value: _classKey,
+              initialValue: _classKey,
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Assigned class and section',
@@ -277,7 +313,7 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
               const Center(child: CircularProgressIndicator())
             else
               DropdownButtonFormField<String>(
-                value: _studentId,
+                initialValue: _studentId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Select student',
@@ -379,11 +415,19 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
               icon: const Icon(Icons.publish),
               label: Text(_saving ? 'Saving...' : 'Publish report card'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TeacherReportCardsOverviewPage()),
+              ),
+              icon: const Icon(Icons.list_alt),
+              label: const Text('View all drafts and published reports'),
+            ),
+            const SizedBox(height: 12),
             const Text(
-              'Note: One report is maintained for each student, exam and academic year. '
-                  'Publish again with the same details to update the existing report. '
-                  'Repeat for each student in the class.',
+              'Individual and bulk report entry use the same report-card records. '
+                  'Updates to the same student, exam and academic year are reflected in the common report register.',
               style: TextStyle(color: Colors.black54),
             ),
           ],
@@ -406,6 +450,10 @@ class _TeacherReportCardPageState extends State<TeacherReportCardPage> {
 }
 
 class _SubjectMark {
+  _SubjectMark([String name = '']) {
+    nameController.text = name;
+  }
+
   final nameController = TextEditingController();
   final maxController = TextEditingController(text: '100');
   final obtainedController = TextEditingController();

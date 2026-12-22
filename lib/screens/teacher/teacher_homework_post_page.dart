@@ -37,6 +37,8 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
   DateTime? dueDate;
   TimeOfDay? dueTime;
   bool isUrgent = false;
+  int _visibilityDays = 7;
+  DateTime? _assignedAt;
 
   // File attachments
   List<Map<String, dynamic>> _attachments = [];
@@ -77,6 +79,13 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
     selectedSection = data['section']?.toString() ?? '';
     selectedSubject = data['subject']?.toString() ?? 'Mathematics';
     isUrgent = data['isUrgent'] == true;
+    _visibilityDays = (data['visibilityDays'] as num?)?.toInt() ?? 7;
+    final assignedValue = data['assignedAt'] ?? data['createdAt'];
+    if (assignedValue is Timestamp) {
+      _assignedAt = assignedValue.toDate();
+    } else if (assignedValue is DateTime) {
+      _assignedAt = assignedValue;
+    }
 
     if (data['attachments'] != null) {
       try {
@@ -292,7 +301,8 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
     try {
       final result = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        withData: true, // 🔥 CRITICAL - gets file data without storage permission
+        withData:
+        true, // 🔥 CRITICAL - gets file data without storage permission
       );
       if (result != null && result.files.isNotEmpty && mounted) {
         setState(() {
@@ -584,10 +594,7 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
           children: [
             Text(
               isEditing ? 'Edit Homework' : 'Post New Homework',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const Text(
               'Create and assign student work',
@@ -635,6 +642,8 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
             _buildSubjectSelector(),
             const SizedBox(height: 16),
             _buildDueDatePicker(),
+            const SizedBox(height: 16),
+            _buildVisibilityDurationPicker(),
             const SizedBox(height: 12),
             _buildUrgentToggle(),
             const SizedBox(height: 24),
@@ -1314,6 +1323,65 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
     );
   }
 
+  Widget _buildVisibilityDurationPicker() {
+    final expiryDate = (_assignedAt ?? DateTime.now()).add(
+      Duration(days: _visibilityDays),
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Homework Visibility Duration",
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            value: _visibilityDays,
+            isExpanded: true,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(
+                Icons.visibility_outlined,
+                color: Colors.deepPurple,
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+            ),
+            items: const [
+              DropdownMenuItem(value: 7, child: Text("7 Days")),
+              DropdownMenuItem(value: 15, child: Text("15 Days")),
+              DropdownMenuItem(value: 30, child: Text("30 Days")),
+            ],
+            onChanged:
+            isLoading
+                ? null
+                : (value) {
+              if (value != null) {
+                setState(() => _visibilityDays = value);
+              }
+            },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            "Parents and students can view this homework for $_visibilityDays days "
+                "from the assigned date. It will be hidden automatically after "
+                "${DateFormat("dd MMM yyyy").format(expiryDate)}.",
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildUrgentToggle() {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1456,7 +1524,13 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
         dueTime?.minute ?? 59,
       );
 
+      final assignedAt = _assignedAt ?? DateTime.now();
+      final expiresAt = assignedAt.add(Duration(days: _visibilityDays));
+
       final homeworkData = {
+        "visibilityDays": _visibilityDays,
+        "assignedAt": Timestamp.fromDate(assignedAt),
+        "expiresAt": Timestamp.fromDate(expiresAt),
         "title": _titleController.text.trim(),
         "description": _homeworkController.text.trim(),
         "className": selectedClass,
@@ -1472,6 +1546,10 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
         "updatedAt": FieldValue.serverTimestamp(),
         "teacherId": teacherUid,
         "teacherName": teacherName,
+        "senderUid": teacherUid,
+        "senderRole": "teacher",
+        "senderName": teacherName,
+        "isDeleted": false,
         "submittedBy": [],
         "attachments": _attachments,
         "schoolId": AppConfig.schoolId,
@@ -1522,6 +1600,9 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
         subject: selectedSubject,
         dueDate: dueDateTime,
         isUrgent: isUrgent,
+        visibilityDays: _visibilityDays,
+        teacherUid: teacherUid,
+        teacherName: teacherName,
       );
 
       _clearForm();
@@ -1541,6 +1622,9 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
     required String subject,
     required DateTime dueDate,
     required bool isUrgent,
+    required int visibilityDays,
+    required String teacherUid,
+    required String teacherName,
   }) async {
     try {
       final studentsSnapshot =
@@ -1607,6 +1691,12 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
             'isRead': false,
             'createdAt': FieldValue.serverTimestamp(),
             'deletedFor': [],
+            'senderUid': teacherUid,
+            'senderRole': 'teacher',
+            'senderName': teacherName,
+            'visibilityDays': visibilityDays,
+            'expiresAt': Timestamp.fromDate(DateTime.now().add(Duration(days: visibilityDays))),
+            'isDeleted': false,
             'additionalData': {
               'homeworkId': homeworkId,
               'subject': subject,
@@ -1678,6 +1768,8 @@ class _TeacherHomeworkPostPageState extends State<TeacherHomeworkPostPage> {
   }
 
   void _clearForm() {
+    _visibilityDays = 7;
+    _assignedAt = null;
     _titleController.clear();
     _homeworkController.clear();
     setState(() {

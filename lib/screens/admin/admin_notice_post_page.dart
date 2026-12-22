@@ -28,6 +28,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
   bool _isPinned = false;
   bool _isLoading = false;
   bool _isUploading = false;
+  int _visibilityDays = 7;
 
   // File attachments - Properly typed
   List<Map<String, dynamic>> _attachments = [];
@@ -958,6 +959,26 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
               ),
           ],
           const SizedBox(height: 16),
+          const Text("Dashboard visibility duration",
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<int>(
+            value: _visibilityDays,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.visibility_outlined),
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: 7, child: Text("7 Days")),
+              DropdownMenuItem(value: 15, child: Text("15 Days")),
+              DropdownMenuItem(value: 30, child: Text("30 Days")),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _visibilityDays = value);
+            },
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               const Icon(
@@ -1076,6 +1097,12 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
         _expiryDate != null ? Timestamp.fromDate(_expiryDate!) : null,
         "createdBy": adminName,
         "createdByUid": adminUser?.uid,
+        "senderUid": adminUser?.uid,
+        "senderRole": "admin",
+        "senderName": adminName,
+        "visibilityDays": _visibilityDays,
+        "expiresAt": Timestamp.fromDate(DateTime.now().add(Duration(days: _visibilityDays))),
+        "isDeleted": false,
         "createdAt": FieldValue.serverTimestamp(),
         "updatedAt": FieldValue.serverTimestamp(),
         "isActive": true,
@@ -1210,6 +1237,12 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
           'isRead': false,
           'createdAt': FieldValue.serverTimestamp(),
           'deletedFor': [],
+          'senderUid': FirebaseAuth.instance.currentUser?.uid,
+          'senderRole': 'admin',
+          'senderName': FirebaseAuth.instance.currentUser?.email?.split('@').first ?? 'Admin',
+          'visibilityDays': _visibilityDays,
+          'expiresAt': Timestamp.fromDate(DateTime.now().add(Duration(days: _visibilityDays))),
+          'isDeleted': false,
           'additionalData': {'noticeId': noticeId, 'priority': _priority},
         });
       }
@@ -1225,6 +1258,7 @@ class _AdminNoticePostPageState extends State<AdminNoticePostPage> {
       _selectedClasses.clear();
       _isPinned = false;
       _expiryDate = null;
+      _visibilityDays = 7;
       _attachments.clear();
       _selectedFiles.clear();
       _selectedImages.clear();
