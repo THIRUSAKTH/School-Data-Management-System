@@ -96,7 +96,20 @@ class _ParentDashboardState extends State<ParentDashboard>
 
       if (mounted) {
         setState(() {
-          _unreadNotifications = notifications.docs.length;
+          _unreadNotifications = notifications.docs.where((doc) {
+            final data = doc.data();
+            if (data['isDeleted'] == true) return false;
+            final deletedFor = data['deletedFor'] as List? ?? const [];
+            if (deletedFor.contains(parentUid)) return false;
+            final expiryValue = data['expiresAt'];
+            DateTime? expiry;
+            if (expiryValue is Timestamp) {
+              expiry = expiryValue.toDate();
+            } else if (expiryValue is DateTime) {
+              expiry = expiryValue;
+            }
+            return expiry == null || expiry.isAfter(DateTime.now());
+          }).length;
           _unreadComplaints = complaints.docs.length;
         });
       }
@@ -616,7 +629,7 @@ class _ParentDashboardState extends State<ParentDashboard>
       backgroundColor: const Color(0xFFFFF6F9),
       appBar: AppBar(
         title: Text(
-          'Parent Dashboard',
+          'Student Dashboard',
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: _responsiveFont(context, 18).clamp(16.0, 20.0),
@@ -887,7 +900,7 @@ class _ParentDashboardState extends State<ParentDashboard>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "Parent Portal",
+                  "Student Portal",
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.8),
                     fontSize: _responsiveFont(context, 11).clamp(10.0, 12.0),
@@ -955,6 +968,26 @@ class _ParentDashboardState extends State<ParentDashboard>
                             studentId: selectedStudentId!,
                             className: _currentClassName,
                             section: _currentSection,
+                          ),
+                        ),
+                      );
+                    } else {
+                      _showSelectChildSnackbar();
+                    }
+                  },
+                ),
+                _drawerItem(
+                  icon: Icons.description_outlined,
+                  title: "Report Cards",
+                  onTap: () {
+                    Navigator.pop(context);
+                    if (selectedStudentId != null) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ParentReportCardsPage(
+                            studentId: selectedStudentId!,
+                            studentName: _currentStudentName,
                           ),
                         ),
                       );
@@ -1447,7 +1480,7 @@ class _ParentDashboardState extends State<ParentDashboard>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'PARENT PORTAL',
+                              'STUDENT PORTAL',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

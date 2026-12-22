@@ -43,8 +43,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       _selectedClassHasSections ? _selectedSection : "NA";
   String _selectedFeeType = "Tuition Fee";
   DateTime? _dueDate;
-  bool _isRecurring = false;
-  String _recurringPeriod = "Monthly";
   double _lateFee = 0;
   double _bulkDiscount = 0;
 
@@ -66,13 +64,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
     "Development Fee",
     "Activity Fee",
     "Other",
-  ];
-
-  final List<String> _recurringPeriods = [
-    "Monthly",
-    "Quarterly",
-    "Half-Yearly",
-    "Yearly",
   ];
 
   final List<String> _adjustmentTypes = [
@@ -455,8 +446,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
           const SizedBox(height: 16),
           _buildBulkFeeDetailsCard(),
           const SizedBox(height: 16),
-          _buildBulkAdditionalOptionsCard(),
-          const SizedBox(height: 16),
           _buildBulkSummaryCard(),
           const SizedBox(height: 24),
           _buildSubmitButton(),
@@ -692,71 +681,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
           ),
           const SizedBox(height: 12),
           _datePicker(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBulkAdditionalOptionsCard() {
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionTitle("Additional Options", Icons.settings),
-          const SizedBox(height: 16),
-          SwitchListTile(
-            title: const Text("Recurring Fee"),
-            subtitle: const Text("Auto-generate fee for future periods"),
-            value: _isRecurring,
-            onChanged: (value) {
-              setState(() {
-                _isRecurring = value;
-              });
-            },
-            activeColor: Colors.deepPurple,
-            contentPadding: EdgeInsets.zero,
-          ),
-          if (_isRecurring) ...[
-            const SizedBox(height: 8),
-            _dropdown("Recurring Period", _recurringPeriod, (value) {
-              setState(() => _recurringPeriod = value);
-            }),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            keyboardType: TextInputType.number,
-            onChanged: (value) {
-              setState(() {
-                _lateFee = double.tryParse(value) ?? 0;
-              });
-            },
-            decoration: InputDecoration(
-              labelText: "Late Fee (₹) - Per Day After Due Date",
-              prefixIcon: const Icon(Icons.warning_amber),
-              filled: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            keyboardType: TextInputType.number,
-            onChanged: (value) {
-              setState(() {
-                _bulkDiscount = double.tryParse(value) ?? 0;
-              });
-              _updateTotal();
-            },
-            decoration: InputDecoration(
-              labelText: "Discount per Student (₹) - Bulk",
-              prefixIcon: const Icon(Icons.local_offer),
-              filled: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1530,8 +1454,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
       itemList = _availableSections;
     } else if (label == "Fee Type") {
       itemList = _feeTypes;
-    } else if (label == "Recurring Period") {
-      itemList = _recurringPeriods;
     } else if (label == "Adjustment Type") {
       itemList = _adjustmentTypes;
     } else {
@@ -1777,8 +1699,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
         "lateFee": _lateFee,
         "discount": _bulkDiscount,
         "dueDate": Timestamp.fromDate(_dueDate!),
-        "isRecurring": _isRecurring,
-        "recurringPeriod": _recurringPeriod,
         "createdAt": FieldValue.serverTimestamp(),
         "createdBy": FirebaseAuth.instance.currentUser?.email ?? "Admin",
         "totalStudents": _studentCount,
@@ -1901,7 +1821,6 @@ class _AdminFeeUploadPageState extends State<AdminFeeUploadPage>
         _dueDate = null;
         _lateFee = 0;
         _bulkDiscount = 0;
-        _isRecurring = false;
       });
     } catch (e) {
       _showMessage("Error: $e", isError: true);

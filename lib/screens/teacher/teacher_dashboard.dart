@@ -7,10 +7,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:schoolprojectjan/app_config.dart';
+import 'package:schoolprojectjan/screens/sent_dashboard_updates_page.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_exam_schedule.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_notice_view_page.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_upload_marks.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_report_card_page.dart';
+import 'package:schoolprojectjan/screens/teacher/teacher_report_cards_overview_page.dart';
+import 'package:schoolprojectjan/screens/teacher/bulk_report_cards_page.dart';
 import 'package:schoolprojectjan/screens/teacher/teacher_homework_dashboard.dart';
 import 'select_class_attendance_page.dart';
 import 'attendance_report_page.dart';
@@ -68,7 +71,7 @@ class TeacherDashboardState extends State<TeacherDashboard> {
     try {
       final leaveSnapshot =
       await FirebaseFirestore.instance
-          .collection(AppConfig.schoolsCollection)
+          .collection('schools')
           .doc(AppConfig.schoolId)
           .collection('leave_requests')
           .where('teacherId', isEqualTo: user.uid)
@@ -698,6 +701,8 @@ class TeacherDashboardState extends State<TeacherDashboard> {
             : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _buildSentUpdatesShortcut(),
+            const SizedBox(height: 14),
             _buildHeaderCard(today),
             const SizedBox(height: 16),
             _buildMyTimetableShortcut(),
@@ -712,6 +717,19 @@ class TeacherDashboardState extends State<TeacherDashboard> {
             const SizedBox(height: 20),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSentUpdatesShortcut() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.outbox_outlined)),
+        title: const Text('Sent Updates', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: const Text('View and delete updates shared with parents and students'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const SentDashboardUpdatesPage())),
       ),
     );
   }
@@ -1123,18 +1141,54 @@ class TeacherDashboardState extends State<TeacherDashboard> {
             ],
           ),
           const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _examAction(
+                  Icons.person_outline,
+                  'Individual Report',
+                      () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TeacherReportCardPage(
+                          assignedClasses: _assignedClasses,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _examAction(
+                  Icons.groups_outlined,
+                  'Bulk Reports',
+                      () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BulkReportCardsPage(
+                          assignedClasses: _assignedClasses,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: _examAction(
-              Icons.description_outlined,
-              'Create Report Cards',
+              Icons.list_alt,
+              'View All Report Cards',
                   () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => TeacherReportCardPage(
-                      assignedClasses: _assignedClasses,
-                    ),
+                    builder: (_) => const TeacherReportCardsOverviewPage(),
                   ),
                 );
               },
@@ -1730,4 +1784,3 @@ class TeacherMyTimetablePage extends StatelessWidget {
     );
   }
 }
-

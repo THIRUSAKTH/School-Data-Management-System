@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -28,87 +27,17 @@ class _ParentHomeworkViewPageState extends State<ParentHomeworkViewPage> {
   String? _studentName;
   bool _isLoading = true;
   List<QueryDocumentSnapshot> _childrenList = [];
-  Timer? _autoDeleteTimer;
   String _errorMessage = '';
-
-  static const int _autoDeleteAfterDays = 7;
 
   @override
   void initState() {
     super.initState();
     _loadStudentData();
-    _startAutoDeleteChecker();
   }
 
   @override
   void dispose() {
-    _autoDeleteTimer?.cancel();
     super.dispose();
-  }
-
-  void _startAutoDeleteChecker() {
-    _autoDeleteTimer = Timer.periodic(const Duration(hours: 6), (timer) {
-      _autoDeleteExpiredHomework();
-    });
-    _autoDeleteExpiredHomework();
-  }
-
-  Future<void> _autoDeleteExpiredHomework() async {
-    if (_studentClass == null || _studentSection == null) return;
-
-    try {
-      final now = DateTime.now();
-      final cutoffDate = now.subtract(
-        const Duration(days: _autoDeleteAfterDays),
-      );
-
-      final homeworkSnapshot =
-          await FirebaseFirestore.instance
-              .collection('schools')
-              .doc(AppConfig.schoolId)
-              .collection('homework')
-              .where('className', isEqualTo: _studentClass)
-              .where('section', isEqualTo: _studentSection)
-              .where('isActive', isEqualTo: true)
-              .get();
-
-      final batch = FirebaseFirestore.instance.batch();
-      int deletedCount = 0;
-
-      for (var doc in homeworkSnapshot.docs) {
-        final data = doc.data();
-        final dueDate = data['dueDate'] as Timestamp?;
-
-        if (dueDate != null) {
-          final dueDateTime = dueDate.toDate();
-          if (dueDateTime.isBefore(cutoffDate)) {
-            batch.update(doc.reference, {
-              'isActive': false,
-              'deletedAt': FieldValue.serverTimestamp(),
-              'deletedReason':
-                  'Auto-deleted after $_autoDeleteAfterDays days of due date',
-            });
-            deletedCount++;
-          }
-        }
-      }
-
-      if (deletedCount > 0) {
-        await batch.commit();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$deletedCount old homework(s) auto-deleted'),
-              backgroundColor: Colors.grey,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-          setState(() {});
-        }
-      }
-    } catch (e) {
-      debugPrint('Error in auto-delete: $e');
-    }
   }
 
   Future<void> _hideHomework(String homeworkId, String title) async {
@@ -631,19 +560,59 @@ class _ParentHomeworkViewPageState extends State<ParentHomeworkViewPage> {
           );
         }
 
+        // Newest assigned homework appears first. Urgent status is a
+        // secondary ordering only when assignment timestamps are equal.
+        homeworkList =
+            homeworkList.where((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              final expiryValue = data['expiresAt'];
+              DateTime? expiresAt;
+              if (expiryValue is Timestamp) {
+                expiresAt = expiryValue.toDate();
+              } else if (expiryValue is DateTime) {
+                expiresAt = expiryValue;
+              } else {
+                // Backward compatibility for older homework documents.
+                final assignedValue = data['assignedAt'] ?? data['createdAt'];
+                DateTime? assignedAt;
+                if (assignedValue is Timestamp) {
+                  assignedAt = assignedValue.toDate();
+                } else if (assignedValue is DateTime) {
+                  assignedAt = assignedValue;
+                }
+                final days = (data['visibilityDays'] as num?)?.toInt() ?? 7;
+                if (assignedAt != null) {
+                  expiresAt = assignedAt.add(Duration(days: days));
+                }
+              }
+              return expiresAt == null || DateTime.now().isBefore(expiresAt);
+            }).toList();
+
         homeworkList.sort((a, b) {
           final aData = a.data() as Map<String, dynamic>;
           final bData = b.data() as Map<String, dynamic>;
-          final aUrgent = aData['isUrgent'] ?? false;
-          final bUrgent = bData['isUrgent'] ?? false;
-          if (aUrgent != bUrgent) return aUrgent ? -1 : 1;
+          DateTime? dateOf(Map<String, dynamic> data) {
+            final value = data['assignedAt'] ?? data['createdAt'];
+            if (value is Timestamp) return value.toDate();
+            if (value is DateTime) return value;
+            return null;
+          }
 
-          final aDate = aData['dueDate'] as Timestamp?;
-          final bDate = bData['dueDate'] as Timestamp?;
-          if (aDate == null && bDate == null) return 0;
-          if (aDate == null) return 1;
-          if (bDate == null) return -1;
-          return aDate.toDate().compareTo(bDate.toDate());
+          final aDate = dateOf(aData);
+          final bDate = dateOf(bData);
+          if (aDate != null && bDate != null) {
+            final comparison = bDate.compareTo(aDate);
+            if (comparison != 0) return comparison;
+          } else if (aDate == null && bDate != null) {
+            return 1;
+          } else if (aDate != null && bDate == null) {
+            return -1;
+          }
+
+          final aUrgent = aData['isUrgent'] == true;
+          final bUrgent = bData['isUrgent'] == true;
+          if (aUrgent != bUrgent) return aUrgent ? -1 : 1;
+          return 0;
         });
 
         return RefreshIndicator(
@@ -835,38 +804,6 @@ class _HomeworkCardState extends State<HomeworkCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.isOverdue &&
-                    !_isCompleted &&
-                    widget.daysOverdue >= 5)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning,
-                          size: 16,
-                          color: Colors.red.shade700,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "This homework will be auto-deleted in ${7 - widget.daysOverdue} days",
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.red.shade700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
                 if (widget.isUrgent)
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),

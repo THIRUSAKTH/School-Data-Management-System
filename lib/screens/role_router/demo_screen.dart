@@ -1,7 +1,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:schoolprojectjan/screens/get_started.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -222,9 +221,8 @@ class _DemoScreenState extends State<DemoScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.pushReplacement(
-                context,
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const RoleSelectScreen(),
                 ),
@@ -237,14 +235,13 @@ class _DemoScreenState extends State<DemoScreen> {
     );
   }
 
-  void _skipToApp() async {
+  Future<void> _skipToApp() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('skipDemo', true);
 
     if (!mounted) return;
 
-    Navigator.pushReplacement(
-      context,
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const RoleSelectScreen(),
       ),
@@ -271,12 +268,7 @@ class _DemoScreenState extends State<DemoScreen> {
             size: 20,
           ),
           onPressed: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const GetStarted(),
-              ),
-            );
+            Navigator.of(context).pop();
           },
         ),
         title: const Text(
